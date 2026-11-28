@@ -93,13 +93,13 @@ def open_chat(db, uid: str, other: str) -> dict:
 
 
 def _store_message(db, chat_ref, *, sender: str, receiver: str, text: str, image_url, message_id: str,
-                   delivery_id: str = '', created=None) -> bool:
+                   delivery_id: str = '', created=None) -> tuple[bool, str]:
     """Writes the message (id = the app's own id when given) and updates the
-    chat's last message and the receiver's unread count. False if it existed."""
+    chat's last message and the receiver's unread count. (False, id) if it existed."""
     messages = chat_ref.collection('messages')
     ref = messages.document(message_id) if message_id else messages.document()
     if message_id and ref.get().exists:
-        return False
+        return False, ref.id
     doc = {'sender': sender, 'receiver': receiver, 'text': text, 'timestamp': created or _now()}
     if image_url:
         if not str(image_url).startswith('https://'):
@@ -116,7 +116,7 @@ def _store_message(db, chat_ref, *, sender: str, receiver: str, text: str, image
         'lastUpdated': _fs().SERVER_TIMESTAMP,
         f'unreadCount.{receiver}': _fs().Increment(1),
     })
-    return True
+    return True, ref.id
 
 
 def send(db, uid: str, chat_id: str, body: dict) -> dict:
@@ -132,10 +132,10 @@ def send(db, uid: str, chat_id: str, body: dict) -> dict:
         raise ApiError('permission-denied', "You can't message this user.")
     ratelimit.hit(f'chat-send:{uid}', limit=MESSAGES_PER_UID_MINUTE, window_seconds=60,
                   message='You are sending messages too fast. Please wait a moment.')
-    created = _store_message(db, ref, sender=uid, receiver=receiver, text=text, image_url=body.get('imageUrl'),
-                             message_id=message_id)
+    created, stored_id = _store_message(db, ref, sender=uid, receiver=receiver, text=text,
+                                        image_url=body.get('imageUrl'), message_id=message_id)
     _copy(db, chat_id)
-    return {'messageId': message_id or None, 'created': created}
+    return {'messageId': stored_id, 'created': created}
 
 
 def store_from_push(db, uid: str, chat_id: str, body: dict) -> dict:
@@ -151,7 +151,7 @@ def store_from_push(db, uid: str, chat_id: str, body: dict) -> dict:
         raise ApiError('permission-denied', 'Not a chat participant.')
     ms = body.get('createdAtMs')
     created = datetime.fromtimestamp(int(ms) / 1000, tz=timezone.utc) if isinstance(ms, int) and ms > 0 else None
-    stored = _store_message(db, ref, sender=sender, receiver=receiver,
+    stored, _ = _store_message(db, ref, sender=sender, receiver=receiver,
                             text=str(body.get('text') or '')[:MAX_TEXT], image_url=body.get('imageUrl'),
                             message_id=message_id, delivery_id=str(body.get('deliveryId') or message_id),
                             created=created)
