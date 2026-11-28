@@ -140,6 +140,16 @@ def _sync_activity(subcollections: bool):
     return activity_sync.import_everything(firebase.firestore_db(), subcollections=subcollections)
 
 
+def _sync_social(subcollections: bool):
+    """Notifications, chats and messages, community. Chats and posts always
+    with their subcollections; notifications' only on the daily run."""
+    from social import sync as social_sync
+
+    from . import firebase
+
+    return social_sync.import_everything(firebase.firestore_db(), subcollections=subcollections)
+
+
 def _mirror_hours() -> float:
     return float(getattr(settings, 'MIRROR_INTERVAL_HOURS', 24) or 0)
 
@@ -163,6 +173,8 @@ JOBS: list[Job] = [
     Job('sync_vehicles_full', timedelta(days=1), lambda: _sync_vehicles(True), lease=timedelta(hours=1)),
     Job('sync_activity', timedelta(minutes=15), lambda: _sync_activity(False), lease=timedelta(minutes=15)),
     Job('sync_activity_full', timedelta(days=1), lambda: _sync_activity(True), lease=timedelta(hours=1)),
+    Job('sync_social', timedelta(minutes=10), lambda: _sync_social(False), lease=timedelta(minutes=10)),
+    Job('sync_social_full', timedelta(days=1), lambda: _sync_social(True), lease=timedelta(hours=1)),
 ]
 
 

@@ -5,7 +5,8 @@ A domain declares its tables:
     TABLES = [Table('calls', Call, lambda d: {'caller_id': text(d.get('callerId'), 128), ...})]
 
 and a sub-document model with fields (path, collection, parent_id, document,
-synced_at, deleted_at). Then:
+synced_at, deleted_at), plus any typed columns filled by an optional
+`sub_columns(path, data) -> dict`. Then:
 
     import_everything(db, TABLES, SubModel, subcollections=...)  # whole collections
     import_doc(db, TABLES, SubModel, collection, doc_id)          # one document (after an API write)
@@ -68,23 +69,25 @@ def _store(table: Table, doc_id: str, data: dict) -> None:
         **table.columns(data), 'document': encode(data), 'synced_at': _now(), 'deleted_at': None})
 
 
-def _walk(ref, base: str, collection: str, parent_id: str, sub_model, seen: set) -> None:
+def _walk(ref, base: str, collection: str, parent_id: str, sub_model, seen: set, sub_columns=None) -> None:
     for sub in ref.collections():
         streamed = set()
         for snap in sub.stream():
             streamed.add(snap.id)
             path = f'{base}/{sub.id}/{snap.id}'
+            data = snap.to_dict() or {}
             sub_model.objects.update_or_create(path=path, defaults={
-                'collection': collection, 'parent_id': parent_id, 'document': encode(snap.to_dict() or {}),
+                **(sub_columns(path, data) if sub_columns else {}),
+                'collection': collection, 'parent_id': parent_id, 'document': encode(data),
                 'synced_at': _now(), 'deleted_at': None})
             seen.add(path)
-            _walk(snap.reference, path, collection, parent_id, sub_model, seen)
+            _walk(snap.reference, path, collection, parent_id, sub_model, seen, sub_columns)
         for child in sub.list_documents():
             if child.id not in streamed:
-                _walk(child, f'{base}/{sub.id}/{child.id}', collection, parent_id, sub_model, seen)
+                _walk(child, f'{base}/{sub.id}/{child.id}', collection, parent_id, sub_model, seen, sub_columns)
 
 
-def import_doc(db, tables, sub_model, collection: str, doc_id: str) -> None:
+def import_doc(db, tables, sub_model, collection: str, doc_id: str, *, sub_columns=None) -> None:
     table = {t.collection: t for t in tables}[collection]
     ref = db.collection(collection).document(doc_id)
     snap = ref.get()
@@ -93,12 +96,12 @@ def import_doc(db, tables, sub_model, collection: str, doc_id: str) -> None:
     else:
         table.model.objects.filter(pk=doc_id, deleted_at__isnull=True).update(deleted_at=_now())
     seen: set = set()
-    _walk(ref, f'{collection}/{doc_id}', collection, doc_id, sub_model, seen)
+    _walk(ref, f'{collection}/{doc_id}', collection, doc_id, sub_model, seen, sub_columns)
     sub_model.objects.filter(collection=collection, parent_id=doc_id, deleted_at__isnull=True) \
         .exclude(path__in=seen).update(deleted_at=_now())
 
 
-def import_everything(db, tables, sub_model, *, subcollections: bool = True) -> dict:
+def import_everything(db, tables, sub_model, *, subcollections: bool = True, sub_columns=None) -> dict:
     stats = {}
     for table in tables:
         coll = db.collection(table.collection)
@@ -111,7 +114,7 @@ def import_everything(db, tables, sub_model, *, subcollections: bool = True) -> 
         if subcollections:
             for doc_id in seen_docs | {r.id for r in coll.list_documents()}:
                 _walk(coll.document(doc_id), f'{table.collection}/{doc_id}', table.collection, doc_id,
-                      sub_model, seen_subs)
+                      sub_model, seen_subs, sub_columns)
             sub_model.objects.filter(collection=table.collection, deleted_at__isnull=True) \
                 .exclude(path__in=seen_subs).update(deleted_at=_now())
         stats[table.collection] = {'imported': len(seen_docs), 'marked_deleted': gone,
