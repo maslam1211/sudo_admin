@@ -26,6 +26,9 @@ jobs:
       DJANGO_DEBUG: '0'
       DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgres://sudotag:sudotag@127.0.0.1:5432/sudotag' || '' }}
       SCHEDULED_PUSH_IN_WEB: '0'
+      # check/makemigrations import the admin views, which start Firebase;
+      # CI has no key, so use the same dummy project as the tests.
+      SUDOTAG_FIREBASE_TEST_MODE: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
