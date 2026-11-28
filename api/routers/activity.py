@@ -9,6 +9,15 @@
     PATCH  /api/v1/fleet/{id}                   {name, gstin?, city?}
     POST   /api/v1/fleet/{id}/drivers           {name, contactNumber, note?}
     PUT    /api/v1/fleet/drivers/{id}           DELETE /api/v1/fleet/drivers/{id}
+    POST   /api/v1/transfers                    {vehicleId, toContact, toOwnerName?}   seller
+    POST   /api/v1/transfers/{id}/seller-verify {otp}  seller's code (sent with /phone/otp/send)
+    POST   /api/v1/transfers/{id}/buyer-verify  {otp}  buyer's code, on the seller's phone; completes if
+                                                the buyer has an account, else waits for their claim
+    GET    /api/v1/transfers/claimable          buyer: a transfer waiting for my number
+    POST   /api/v1/transfers/{id}/claim         buyer, after signing up
+    POST   /api/v1/transfers/{id}/cancel        seller
+    PUT    /api/v1/calls/{callId}               create or update by the app's own call id (caller or receiver)
+    POST   /api/v1/calls/delete                 {ids: [...]}  history clean-up
 """
 
 from __future__ import annotations
@@ -17,7 +26,7 @@ import json
 
 from ninja import Router
 
-from activity import service
+from activity import calls, service, transfers
 
 from .. import firebase, ratelimit
 from ..errors import ApiError
@@ -87,3 +96,46 @@ def update_driver(request, driver_id: str):
 @router.delete('/fleet/drivers/{driver_id}')
 def delete_driver(request, driver_id: str):
     return service.delete_driver(firebase.firestore_db(), _write(request), driver_id)
+
+
+@router.post('/transfers', response={201: dict})
+def create_transfer(request):
+    return 201, transfers.create(firebase.firestore_db(), _write(request), _body(request))
+
+
+@router.post('/transfers/{transfer_id}/seller-verify')
+def seller_verify(request, transfer_id: str):
+    return transfers.verify_seller(firebase.firestore_db(), _write(request), transfer_id,
+                                   _body(request).get('otp'))
+
+
+@router.post('/transfers/{transfer_id}/buyer-verify')
+def buyer_verify(request, transfer_id: str):
+    return transfers.verify_buyer(firebase.firestore_db(), _write(request), transfer_id,
+                                  _body(request).get('otp'))
+
+
+@router.get('/transfers/claimable')
+def claimable(request):
+    return transfers.claimable(firebase.firestore_db(), request.auth.uid)
+
+
+@router.post('/transfers/{transfer_id}/claim')
+def claim(request, transfer_id: str):
+    return transfers.claim(firebase.firestore_db(), _write(request), transfer_id)
+
+
+@router.post('/transfers/{transfer_id}/cancel')
+def cancel_transfer(request, transfer_id: str):
+    return transfers.cancel(firebase.firestore_db(), _write(request), transfer_id)
+
+
+# Registered before /calls/{call_id}: that pattern would otherwise match "delete".
+@router.post('/calls/delete')
+def delete_calls(request):
+    return calls.delete_many(firebase.firestore_db(), _write(request), _body(request).get('ids'))
+
+
+@router.put('/calls/{call_id}')
+def upsert_call(request, call_id: str):
+    return calls.upsert(firebase.firestore_db(), _write(request), call_id, _body(request))
