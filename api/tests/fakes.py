@@ -72,7 +72,17 @@ class FakeDocRef:
     def update(self, data):
         if self.path not in self._db.docs:
             raise KeyError(self.path)
-        self._apply(self._db.docs[self.path], self._resolve(data, self._db.docs[self.path]))
+        doc = self._db.docs[self.path]
+        flat = {k: v for k, v in data.items() if '.' not in k}
+        self._apply(doc, self._resolve(flat, doc))
+        for key, value in data.items():      # 'a.b': nested field, as Firestore update() does
+            if '.' not in key:
+                continue
+            *parents, leaf = key.split('.')
+            target = doc
+            for part in parents:
+                target = target.setdefault(part, {})
+            self._apply(target, self._resolve({leaf: value}, target))
 
     def delete(self):
         self._db.docs.pop(self.path, None)
@@ -142,6 +152,9 @@ class FakeTransaction:
 
     def update(self, ref, data):
         self._writes.append(lambda: ref.update(data))
+
+    def delete(self, ref):
+        self._writes.append(ref.delete)
 
     def commit(self):
         for write in self._writes:
