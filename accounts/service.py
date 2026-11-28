@@ -219,7 +219,27 @@ def update_profile(db, uid: str, changes: dict) -> dict:
                                                 merged.get('contactNumber'))
     _user_ref(db, uid).update(patch)
     _copy(db, uid)
+    owner_fields = {}
+    if 'fullName' in patch and patch['fullName'] != existing.get('fullName'):
+        owner_fields['ownerFullName'] = patch['fullName']
+    if 'contactNumber' in patch and patch['contactNumber'] != existing.get('contactNumber'):
+        owner_fields['ownerContact'] = patch['contactNumber']
+    if owner_fields:
+        _update_owned_vehicles(db, uid, owner_fields)
     return me(uid)
+
+
+def _update_owned_vehicles(db, uid: str, fields: dict) -> None:
+    """Vehicles carry the owner's name and number (shown on scan pages). Only
+    those two fields change; the app used to rewrite every vehicle in full."""
+    from vehicles import sync as vehicle_sync
+
+    for snap in db.collection('vehicles').where('ownerId', '==', uid).stream():
+        try:
+            snap.reference.update(fields)
+            vehicle_sync.import_doc(db, 'vehicles', snap.id)
+        except Exception:
+            logger.exception('accounts: could not update owner fields on vehicle %s', snap.id)
 
 
 def password_changed(db, uid: str, *, clear_admin_added: bool = False) -> dict:

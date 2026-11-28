@@ -76,6 +76,18 @@ class MeApiTests(TestCase):
         self.assertEqual(doc['fcmToken'], 'tok')                                   # untouched
         self.assertEqual(UserProfile.objects.get(uid='u1').full_name, 'Asha M')
 
+    def test_name_and_number_change_updates_only_owner_fields_on_vehicles(self):
+        self.db.put('vehicles/v1', {'ownerId': 'u1', 'ownerFullName': 'Asha', 'ownerContact': '9800000001',
+                                    'qrCodeId': 'Q1', 'isLostMode': True})
+        self.db.put('vehicles/v2', {'ownerId': 'u2', 'ownerFullName': 'Bob'})
+        self.call('patch', '/api/v1/me/profile', {'fullName': 'Asha M', 'contactNumber': '9800000007'})
+        v = self.db.docs['vehicles/v1']
+        self.assertEqual((v['ownerFullName'], v['ownerContact'], v['qrCodeId'], v['isLostMode']),
+                         ('Asha M', '9800000007', 'Q1', True))
+        self.assertEqual(self.db.docs['vehicles/v2']['ownerFullName'], 'Bob')
+        from vehicles.models import Vehicle
+        self.assertEqual(Vehicle.objects.get(id='v1').document['ownerFullName'], 'Asha M')
+
     def test_safety_fields_set_and_clear(self):
         self.call('patch', '/api/v1/me/profile', {'bloodGroup': 'O+', 'defaultEmergencyContact': '+919822222222'})
         doc = self.db.docs['users/u1']
