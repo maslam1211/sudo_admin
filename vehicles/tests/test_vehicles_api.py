@@ -142,11 +142,13 @@ class VehicleApiTests(TestCase):
     def test_multipurpose_activate_and_edit(self):
         r = self.call('post', '/api/v1/multipurpose-qrs/M1/activate',
                       {'title': 'Bruno', 'category': 'pet', 'categoryLabel': 'Pet', 'contactNumber': '+919800000001',
-                       'details': {'breed': 'Beagle'}, 'links': [{'label': 'Vet', 'url': 'https://vet'}]})
+                       'details': {'breed': 'Beagle'},
+                       'links': [{'title': 'Instagram', 'value': '@bruno'}, {'title': 'x', 'value': 'too short'}]})
         self.assertEqual(r.status_code, 200, r.content)
         m = self.db.docs['multipurpose_qrs/M1']
         self.assertEqual((m['isAssigned'], m['userID'], m['contactNumber'], m['details']),
                          (True, 'u1', '9800000001', {'breed': 'Beagle'}))
+        self.assertEqual(m['links'], [{'title': 'Instagram', 'value': '@bruno'}])
         self.assertEqual(self.call('post', '/api/v1/multipurpose-qrs/M1/activate',
                                    {'title': 'Mine', 'category': 'pet', 'contactNumber': '9811111111'},
                                    uid='u2').status_code, 400)

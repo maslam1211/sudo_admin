@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 VEHICLES, QRCODES, MULTI = 'vehicles', 'qrcodes', 'multipurpose_qrs'
 MAX_PHOTOS = 6
-TEXT = {'vehicleType': 32, 'make': 80, 'model': 80, 'yearOfManufacturing': 8}
+TEXT = {'vehicleType': 40, 'make': 120, 'model': 120, 'yearOfManufacturing': 8}
 
 
 def _fs():
@@ -135,10 +135,10 @@ def add_vehicle(db, uid: str, body: dict) -> dict:
     owner_name = ((user.to_dict() or {}).get('fullName') if user.exists else '') or \
         str(body.get('ownerFullName') or '') or 'User'
     doc = {
-        'vehicleType': str(body.get('vehicleType') or '')[:32],
+        'vehicleType': str(body.get('vehicleType') or '')[:40],
         'registrationNumber': plate,
-        'model': str(body.get('model') or '')[:80],
-        'make': str(body.get('make') or '')[:80],
+        'model': str(body.get('model') or '')[:120],
+        'make': str(body.get('make') or '')[:120],
         'yearOfManufacturing': str(body['yearOfManufacturing'])[:8] if body.get('yearOfManufacturing') else None,
         'createdAt': _now(),
         'ownerId': uid,
@@ -303,17 +303,25 @@ def _own_multi(db, uid: str, qr_id: str):
 
 
 def _links(value) -> list:
+    """Public links as the app stores them (multipurpose_links.dart):
+    [{title, value}], at most 8, value may be a handle, not only a URL."""
     if value is None:
         return []
     if not isinstance(value, list):
         raise ApiError('invalid-argument', 'Links must be a list.')
     out = []
-    for item in value[:10]:
-        if isinstance(item, dict):
-            url = str(item.get('url') or '').strip()
-            if url and not url.startswith('https://'):
-                raise ApiError('invalid-argument', 'Links must start with https://')
-            out.append({'label': str(item.get('label') or '')[:60], 'url': url[:500]})
+    for item in value:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get('title') or '').strip()[:40]
+        val = str(item.get('value') or '').strip()[:200]
+        if len(title) < 2 or not val:
+            continue
+        if any(link['title'].lower() == title.lower() for link in out):
+            continue
+        out.append({'title': title, 'value': val})
+        if len(out) >= 8:
+            break
     return out
 
 
@@ -347,7 +355,7 @@ def activate_multipurpose(db, uid: str, qr_id: str, body: dict) -> dict:
             'categoryLabel': str(body.get('categoryLabel') or '')[:80],
             'title': title, 'isAssigned': True, 'userID': uid, 'contactNumber': contact,
             'ownerFullName': str(body.get('ownerFullName') or title).strip()[:80],
-            'details': {str(k)[:40]: str(v).strip()[:200] for k, v in list(details.items())[:20]
+            'details': {str(k)[:60]: str(v).strip()[:500] for k, v in list(details.items())[:30]
                         if str(v or '').strip()},
             'assignedAt': _fs().SERVER_TIMESTAMP,
             'note': str(body.get('note') or '')[:500],
