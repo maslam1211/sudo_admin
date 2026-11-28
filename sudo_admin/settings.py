@@ -170,6 +170,7 @@ INSTALLED_APPS = [
     'partners',
     'civic',
     'accounts',
+    'vehicles',
 ]
 
 MIDDLEWARE = [

@@ -121,6 +121,16 @@ def _sync_accounts():
     return accounts_sync.import_everything(firebase.firestore_db())
 
 
+def _sync_vehicles(subcollections: bool):
+    """Vehicles, QR codes, multipurpose QRs. Documents every 30 min; the daily
+    run also lists every document's subcollections (one read each)."""
+    from vehicles import sync as vehicles_sync
+
+    from . import firebase
+
+    return vehicles_sync.import_everything(firebase.firestore_db(), subcollections=subcollections)
+
+
 def _mirror_hours() -> float:
     return float(getattr(settings, 'MIRROR_INTERVAL_HOURS', 24) or 0)
 
@@ -140,6 +150,8 @@ JOBS: list[Job] = [
     Job('sync_partners', timedelta(minutes=5), _sync_partners, lease=timedelta(minutes=10)),
     Job('sync_civic', timedelta(minutes=10), _sync_civic, lease=timedelta(minutes=10)),
     Job('sync_accounts', timedelta(minutes=10), _sync_accounts, lease=timedelta(minutes=10)),
+    Job('sync_vehicles', timedelta(minutes=30), lambda: _sync_vehicles(False), lease=timedelta(minutes=20)),
+    Job('sync_vehicles_full', timedelta(days=1), lambda: _sync_vehicles(True), lease=timedelta(hours=1)),
 ]
 
 
