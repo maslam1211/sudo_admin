@@ -131,6 +131,15 @@ def _sync_vehicles(subcollections: bool):
     return vehicles_sync.import_everything(firebase.firestore_db(), subcollections=subcollections)
 
 
+def _sync_activity(subcollections: bool):
+    """Vehicle documents, scans, transfers, parking, fleet, calls, Lost Mode."""
+    from activity import sync as activity_sync
+
+    from . import firebase
+
+    return activity_sync.import_everything(firebase.firestore_db(), subcollections=subcollections)
+
+
 def _mirror_hours() -> float:
     return float(getattr(settings, 'MIRROR_INTERVAL_HOURS', 24) or 0)
 
@@ -152,6 +161,8 @@ JOBS: list[Job] = [
     Job('sync_accounts', timedelta(minutes=10), _sync_accounts, lease=timedelta(minutes=10)),
     Job('sync_vehicles', timedelta(minutes=30), lambda: _sync_vehicles(False), lease=timedelta(minutes=20)),
     Job('sync_vehicles_full', timedelta(days=1), lambda: _sync_vehicles(True), lease=timedelta(hours=1)),
+    Job('sync_activity', timedelta(minutes=15), lambda: _sync_activity(False), lease=timedelta(minutes=15)),
+    Job('sync_activity_full', timedelta(days=1), lambda: _sync_activity(True), lease=timedelta(hours=1)),
 ]
 
 

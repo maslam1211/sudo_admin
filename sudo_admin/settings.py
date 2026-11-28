@@ -171,6 +171,7 @@ INSTALLED_APPS = [
     'civic',
     'accounts',
     'vehicles',
+    'activity',
 ]
 
 MIDDLEWARE = [
