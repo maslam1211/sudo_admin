@@ -13,6 +13,7 @@ returned to the vehicle owner or the uploader — the same people the
 
 from __future__ import annotations
 
+import json
 import logging
 from datetime import date, datetime, time, timezone
 
@@ -157,6 +158,7 @@ def upload_document(
         raise ApiError('internal', "Couldn't save the document. Please try again.")
 
     logger.info('Document stored privately id=%s vehicle=%s bytes=%d', doc_ref.id, vehicle_id, len(data))
+    _copy_record(db, doc_ref.id)
     return 201, {
         'id': doc_ref.id,
         **{k: v for k, v in firestore_row.items() if k in DocumentOut.model_fields},
@@ -194,4 +196,28 @@ def delete_document(request, document_id: str):
     if stored is not None:
         private_storage.delete(stored.storage_path)
         stored.delete()
+    _copy_record(db, document_id)
     return 204, None
+
+
+@router.patch('/documents/{document_id}')
+def set_document_expiry(request, document_id: str):
+    """{expiryDate: ISO date}. Owner only."""
+    from activity import service as activity_service
+
+    try:
+        body = json.loads(request.body or b'{}')
+    except (TypeError, ValueError):
+        raise ApiError('invalid-argument', 'Invalid request.')
+    return activity_service.set_document_expiry(firebase.firestore_db(), request.auth.uid, document_id,
+                                                (body or {}).get('expiryDate'))
+
+
+def _copy_record(db, document_id: str) -> None:
+    """Keep the PostgreSQL copy of vehicleDocuments in step (kept, marked deleted, on delete)."""
+    try:
+        from activity import sync as activity_sync
+
+        activity_sync.import_doc(db, 'vehicleDocuments', document_id)
+    except Exception:
+        logger.exception('documents: copy of %s to PostgreSQL failed (worker will retry)', document_id)
