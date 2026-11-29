@@ -23,6 +23,10 @@ these collections live from Firestore; the server is the writer.
     POST   /api/v1/community/posts/{id}/comments         {text, parentCommentId?}
     PUT    /api/v1/community/posts/{id}/comments/{cid}   DELETE same; POST .../{cid}/like
     POST   /api/v1/community/reports                     {targetType, targetId, reason, details?}
+
+    POST   /api/v1/push/user                             {userId, title, body, data?}  (was sendPushToUser)
+    POST   /api/v1/push/token                            {token, title, body, data?}   (was sendPushToToken)
+           Same result shape as the Cloud Functions: {success, error?, message?, ...}.
 """
 
 from __future__ import annotations
@@ -31,7 +35,7 @@ import json
 
 from ninja import Router
 
-from social import chat, community, notifications
+from social import chat, community, notifications, push
 
 from .. import firebase, ratelimit
 from ..errors import ApiError
@@ -178,3 +182,13 @@ def update_comment(request, post_id: str, comment_id: str):
 @router.delete('/community/posts/{post_id}/comments/{comment_id}')
 def delete_comment(request, post_id: str, comment_id: str):
     return community.delete_comment(_db(), _write(request), post_id, comment_id)
+
+
+@router.post('/push/user')
+def push_to_user(request):
+    return push.push_to_user(firebase.firestore_db(), sender=_write(request), body=_body(request))
+
+
+@router.post('/push/token')
+def push_to_token(request):
+    return push.push_to_token(firebase.firestore_db(), sender=_write(request), body=_body(request))
