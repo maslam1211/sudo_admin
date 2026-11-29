@@ -154,6 +154,14 @@ def _mirror_hours() -> float:
     return float(getattr(settings, 'MIRROR_INTERVAL_HOURS', 24) or 0)
 
 
+def _sync_files():
+    """Copy files that old builds and the admin panel still put on Cloudinary / Storage."""
+    from files import migrate
+
+    result = migrate.run(apply=True)
+    return {'listed': result.get('listed'), 'copied': result.get('copied'), 'problems': len(result['problems'])}
+
+
 JOBS: list[Job] = [
     Job('heartbeat', timedelta(minutes=1), lambda: None, lease=timedelta(minutes=1)),
     # Only when the old in-web thread is off (SCHEDULED_PUSH_IN_WEB=0), so a
@@ -175,6 +183,7 @@ JOBS: list[Job] = [
     Job('sync_activity_full', timedelta(days=1), lambda: _sync_activity(True), lease=timedelta(hours=1)),
     Job('sync_social', timedelta(minutes=10), lambda: _sync_social(False), lease=timedelta(minutes=10)),
     Job('sync_social_full', timedelta(days=1), lambda: _sync_social(True), lease=timedelta(hours=1)),
+    Job('sync_files', timedelta(hours=6), _sync_files, lease=timedelta(hours=2)),
 ]
 
 

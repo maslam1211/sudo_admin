@@ -173,6 +173,7 @@ INSTALLED_APPS = [
     'vehicles',
     'activity',
     'social',
+    'files',
 ]
 
 MIDDLEWARE = [
