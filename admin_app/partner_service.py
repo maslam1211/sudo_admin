@@ -12,6 +12,8 @@ partnerWithdrawals/{id}, partnerProgram/config.
 """
 from __future__ import annotations
 
+import logging
+
 import re
 from typing import Any
 
@@ -40,6 +42,9 @@ UTR_RE = re.compile(r'^[A-Za-z0-9-]{6,40}$')
 
 class PartnerAdminError(ValueError):
     """A decision the admin can fix (shown as a flash message)."""
+
+
+logger = logging.getLogger(__name__)
 
 
 def _db():
@@ -362,6 +367,17 @@ def _run_tx(db, fn):
     return _inner(transaction)
 
 
+def _engine(step) -> None:
+    """Book an admin decision now (partners.engine, was a Firestore trigger).
+    Never fails the admin action: the worker sweep retries it."""
+    try:
+        from partners import engine
+
+        step(engine)
+    except Exception:
+        logger.exception('partner engine step failed (sweep will retry)')
+
+
 def decide_partner(uid: str, action: str, actor: str, reason: str = '', db=None) -> str:
     """approve | reject | suspend | reactivate. Returns the new status."""
     given = db
@@ -402,6 +418,7 @@ def decide_partner(uid: str, action: str, actor: str, reason: str = '', db=None)
         'kind': 'partner', 'action': action, 'uid': uid, 'reason': reason,
         'actor': actor, 'at': firestore.SERVER_TIMESTAMP,
     })
+    _engine(lambda e: e.on_partner(db, uid, before_status=current))
     _refresh(given, 'refresh_partner', uid)
     return new_status
 
@@ -446,6 +463,7 @@ def decide_withdrawal(withdrawal_id: str, action: str, actor: str,
         'kind': 'withdrawal', 'action': action, 'id': withdrawal_id, 'utr': utr,
         'reason': reason, 'actor': actor, 'at': firestore.SERVER_TIMESTAMP,
     })
+    _engine(lambda e: e.on_withdrawal(db, withdrawal_id))
     if partner_uid:
         _refresh(given, 'refresh_partner', partner_uid, withdrawal_id=withdrawal_id)
     return action
@@ -473,6 +491,7 @@ def request_commission_reversal(order_id: str, reason: str, actor: str, db=None)
         'kind': 'commission', 'action': 'reverse', 'orderId': order_id,
         'reason': reason, 'actor': actor, 'at': firestore.SERVER_TIMESTAMP,
     })
+    _engine(lambda e: e.on_commission(db, order_id))
     partner_uid = (snap.to_dict() or {}).get('partnerUid') or ''
     if partner_uid:
         _refresh(given, 'refresh_partner', partner_uid, commission_id=order_id)

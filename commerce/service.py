@@ -270,6 +270,9 @@ def confirm_payment(db, *, order: Order, payment_id: str, signature: str = '', u
     if coupon:
         record_coupon_use(db, coupon)
     logger.info('Order %s paid (payment %s)', order.id, payment_id)
+    from partners import engine as partner_engine
+
+    partner_engine.after_order_change(db, order.id)
     return order
 
 
@@ -303,13 +306,17 @@ def cancel_order(db, *, uid: str, order_id: str) -> Order:
 
 # ─── admin panel hooks (called after its Firestore write) ────────────────────
 def admin_status_changed(db, order_id: str, new_status: int) -> None:
+    from partners import engine as partner_engine
+
     order = Order.objects.filter(id=order_id).first()
     if order is None or order.master != MASTER_POSTGRES:
         sync.import_order(db, order_id)
-        return
-    document = decode(order.document)
-    document.update({'orderStatus': int(new_status), 'updatedAt': _now()})
-    _save(order, document, db)
+    else:
+        document = decode(order.document)
+        document.update({'orderStatus': int(new_status), 'updatedAt': _now()})
+        _save(order, document, db)
+    # Delivered starts the commission hold; cancelled / returned reverses it.
+    partner_engine.after_order_change(db, order_id)
 
 
 def admin_orders_deleted(db, order_ids) -> None:
