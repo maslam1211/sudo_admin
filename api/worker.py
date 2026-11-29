@@ -158,7 +158,10 @@ def _sync_files():
     """Copy files that old builds and the admin panel still put on Cloudinary / Storage."""
     from files import migrate
 
-    result = migrate.run(apply=True)
+    try:
+        result = migrate.run(apply=True)
+    except migrate.AlreadyRunning:
+        return 'skipped: a copy run is already in progress'
     return {'listed': result.get('listed'), 'copied': result.get('copied'), 'problems': len(result['problems'])}
 
 

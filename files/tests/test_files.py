@@ -26,9 +26,16 @@ CLOUD = 'https://res.cloudinary.com/demo/image/upload'
 class FakeCloudinary:
     def __init__(self, assets):
         self.assets = assets      # {(rtype, dtype): [asset]}
+        self.hidden = set()       # public ids a stale listing leaves out
+
+    def resource(self, public_id, resource_type='image', type='upload'):
+        for a in self.assets.get((resource_type, type), []):
+            if a['public_id'] == public_id:
+                return a
+        raise Exception('Resource not found - ' + public_id)
 
     def resources(self, resource_type, type, max_results, next_cursor=None):
-        items = self.assets.get((resource_type, type), [])
+        items = [a for a in self.assets.get((resource_type, type), []) if a['public_id'] not in self.hidden]
         start = int(next_cursor or 0)
         page = items[start:start + 1]       # one per page, so paging is exercised
         more = start + 1 < len(items)
@@ -36,10 +43,13 @@ class FakeCloudinary:
 
 
 class FakeBlob:
-    def __init__(self, name, data, content_type='image/jpeg'):
-        self.name, self.data, self.content_type = name, data, content_type
+    def __init__(self, name, data, content_type='image/jpeg', exists=True):
+        self.name, self.data, self.content_type, self._exists = name, data, content_type, exists
         self.size = len(data)
         self.md5_hash = base64.b64encode(hashlib.md5(data).digest()).decode()
+
+    def exists(self):
+        return self._exists
 
     def download_to_file(self, fh):
         fh.write(self.data)
@@ -55,7 +65,7 @@ class FakeBucket:
         return list(self.blobs.values())
 
     def blob(self, name):
-        return self.blobs[name]
+        return self.blobs.get(name) or FakeBlob(name, b'', exists=False)
 
 
 class FakeResponse:
@@ -185,6 +195,29 @@ class CopyTests(Base):
         self.assertEqual(row.status, 'copied')
         self.assertTrue(storage.absolute(row.storage_path).exists())
         self.assertTrue(result['ok'])
+
+    def test_stale_listing_does_not_mark_a_file_gone(self):
+        migrate.run(self.sources())
+        self.cloud.hidden.add('vehicle_photos/v1/p1')
+        result = migrate.run(self.sources())
+        self.assertIsNone(StoredFile.objects.get(kind='vehicle_photos').source_missing_at)
+        self.assertEqual(result['recorded']['missing_from_listing_but_exists'], 1)
+
+    def test_deleted_storage_object_is_marked_gone(self):
+        migrate.run(self.sources())
+        del self.bucket.blobs['community_media/u1/x.jpg']
+        migrate.run(self.sources())
+        self.assertIsNotNone(StoredFile.objects.get(kind='community_media').source_missing_at)
+
+    def test_two_runs_never_overlap(self):
+        lock = migrate._lock()
+        try:
+            with self.assertRaises(migrate.AlreadyRunning):
+                migrate.run(self.sources())
+            self.assertIn('plan', migrate.run(self.sources(), apply=False))    # dry run needs no lock
+        finally:
+            lock.close()
+        self.assertTrue(migrate.run(self.sources())['ok'])
 
     def test_verify_finds_a_damaged_copy_and_recopies_it(self):
         migrate.run(self.sources())

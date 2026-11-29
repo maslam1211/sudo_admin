@@ -265,7 +265,7 @@ def _changed(row: StoredFile, item: Item) -> bool:
     return False
 
 
-def record(items: list[Item], complete_sources: list[str], *, now=None) -> dict:
+def record(items: list[Item], complete_sources: list[str], *, now=None, exists_at_source=None) -> dict:
     """Upsert rows for the listed files (our database only)."""
     now = now or _now()
     stats = Counter()
@@ -301,10 +301,36 @@ def record(items: list[Item], complete_sources: list[str], *, now=None) -> dict:
         row.source_missing_at = None
         row.save()
         stats['known'] += 1
-    # Gone from a fully listed source: keep our copy, note the date.
-    stats['missing_at_source'] = StoredFile.objects.filter(
-        source__in=complete_sources, source_missing_at=None, listed_at__lt=now).update(source_missing_at=now)
+    # Not in a full listing: mark gone only once a direct check confirms it (a
+    # listing can be briefly stale). Our copy is always kept.
+    stats['missing_at_source'] = 0
+    candidates = StoredFile.objects.filter(source__in=complete_sources, source_missing_at=None, listed_at__lt=now)
+    for row in candidates:
+        if exists_at_source is None or exists_at_source(row) is False:
+            StoredFile.objects.filter(id=row.id).update(source_missing_at=now)
+            stats['missing_at_source'] += 1
+        else:
+            stats['missing_from_listing_but_exists'] += 1
     return dict(stats)
+
+
+def source_checker(sources: Sources):
+    """row -> True / False (gone) / None (could not tell) for Cloudinary and Storage rows."""
+    def check(row: StoredFile):
+        try:
+            if row.source == StoredFile.SOURCE_CLOUDINARY and sources.cloudinary_api is not None:
+                ctx = row.context
+                sources.cloudinary_api.resource(ctx['publicId'], resource_type=ctx.get('resourceType', 'image'),
+                                                type=ctx.get('deliveryType', 'upload'))
+                return True
+            if row.source == StoredFile.SOURCE_FIREBASE and sources.bucket is not None:
+                return bool(sources.bucket.blob(row.context['path']).exists())
+        except Exception as exc:
+            if 'not found' in str(exc).lower() or type(exc).__name__ in ('NotFound',):
+                return False
+            return None
+        return None
+    return check
 
 
 # ─── copying ─────────────────────────────────────────────────────────────────
@@ -423,7 +449,34 @@ def report() -> dict:
             'dead_links': dead_links, 'gone_before_copy': gone, 'ok': not problems}
 
 
+class AlreadyRunning(RuntimeError):
+    pass
+
+
+def _lock():
+    """An exclusive lock so two copy runs (worker + command) never overlap."""
+    import fcntl
+
+    fh = open(storage.root() / '.migrate.lock', 'w')
+    try:
+        fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        fh.close()
+        raise AlreadyRunning('another file copy run is in progress; try again when it finishes')
+    return fh
+
+
 def run(sources: Sources | None = None, *, apply: bool = True, verify: bool = False, limit: int = 0) -> dict:
+    if not apply:
+        return _run(sources, apply=False, verify=verify, limit=limit)
+    lock = _lock()
+    try:
+        return _run(sources, apply=True, verify=verify, limit=limit)
+    finally:
+        lock.close()
+
+
+def _run(sources, *, apply, verify, limit) -> dict:
     sources = sources or default_sources()
     items, complete = inventory(sources)
     result = {'listed': dict(Counter(i.source for i in items)), 'sources_listed': complete}
@@ -435,7 +488,7 @@ def run(sources: Sources | None = None, *, apply: bool = True, verify: bool = Fa
         result['to_copy'] = [f'{i.key} ({i.expected_bytes or "?"} bytes)' for i in items
                              if known.get(i.key) != StoredFile.COPIED][:500]
         return result
-    result['recorded'] = record(items, complete)
+    result['recorded'] = record(items, complete, exists_at_source=source_checker(sources))
     if verify:
         result['verified'] = verify_all()
     result['copied'] = copy_pending(sources, limit=limit)
