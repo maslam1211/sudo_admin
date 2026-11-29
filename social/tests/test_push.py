@@ -130,3 +130,48 @@ class PolicyUnitTests(SimpleTestCase):
         self.assertFalse(push.is_lost_mode({'type': 'lost_mode_enabled'}))
         self.assertTrue(push.is_lost_mode({'lost_mode': 'true', 'scan_id': 's'}))
         self.assertFalse(push.is_lost_mode({'lost_mode': 'true'}))
+
+
+class SmartTagContactTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.db.put('multipurpose_qrs/q1', {'purpose': 'multipurpose', 'isAssigned': True, 'userID': 'b'})
+        self.db.put('users/b', {'fullName': 'Bob', 'fcmToken': 'tok-b', 'liveStatus': 'available'})
+        p = mock.patch('firebase_admin.messaging.send', return_value='mid')
+        self.send = p.start()
+        self.addCleanup(p.stop)
+
+    def contact(self, method, message='Your bag is here', qr='q1'):
+        return self.call('post', f'/api/v1/multipurpose-qrs/{qr}/contact', {'method': method, 'message': message})
+
+    def test_push_sent_to_owner(self):
+        r = self.contact('push')
+        self.assertEqual(r.json(), {'ok': True, 'message': 'Sent.'})
+        message = self.send.call_args.args[0]
+        self.assertEqual((message.token, message.data['type'], message.data['qrId']),
+                         ('tok-b', 'multipurpose_alert', 'q1'))
+
+    def test_voice_and_sms_follow_owner_settings_and_status(self):
+        self.assertEqual(self.contact('voice').json(), {'ok': True})
+        self.db.put('users/b/user-settings/b', {'enableNormalCall': False, 'enableSms': 'false'})
+        r = self.contact('voice')
+        self.assertEqual((r.status_code, r.json()['error']['message']),
+                         (400, 'Voice calls are turned off on this account.'))
+        self.assertIn('Messages are turned off', self.contact('sms').json()['error']['message'])
+        self.db.put('users/b/user-settings/b', {})
+        self.db.put('users/b', {'fcmToken': 'tok-b', 'liveStatus': 'dnd'})
+        self.assertIn('unavailable', self.contact('sms').json()['error']['message'])
+        self.assertIn('Not available', self.contact('voice').json()['error']['message'])
+
+    def test_paused_inactive_unknown_and_empty(self):
+        self.assertEqual(self.contact('push', qr='nope').status_code, 404)
+        self.db.put('multipurpose_qrs/q1', {'purpose': 'multipurpose', 'isAssigned': True, 'userID': 'b',
+                                            'contactPaused': True})
+        self.assertIn('paused', self.contact('push').json()['error']['message'])
+        self.assertEqual(self.contact('push', message='').status_code, 400)
+        self.assertEqual(self.contact('fax').status_code, 400)
+        self.send.assert_not_called()
+
+    def test_push_needs_token(self):
+        self.db.put('users/b', {'fullName': 'Bob'})
+        self.assertIn('no app notification token', self.contact('push').json()['error']['message'])

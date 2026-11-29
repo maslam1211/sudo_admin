@@ -460,3 +460,80 @@ def push_to_token(db, *, sender: str, body: dict) -> dict:
         return refused
     data = body.get('data') if isinstance(body.get('data'), dict) else {}
     return send_to_token(db, token, title, text, data)
+
+
+# ─── Smart Tag contact (was contactSmartTag) ─────────────────────────────────
+def _flag(value, fallback: bool) -> bool:
+    if value is None:
+        return fallback
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value != 0
+    s = str(value).strip().lower()
+    if s in ('true', '1'):
+        return True
+    if s in ('false', '0'):
+        return False
+    return fallback
+
+
+def contact_smart_tag(db, *, caller: str, qr_id: str, body: dict) -> dict:
+    """Checks the tag owner's settings for a voice call or SMS (the app then
+    places it) and sends the push itself. Reads the owner's account only."""
+    from api import ratelimit
+
+    method = str(body.get('method') or '').strip()
+    message = str(body.get('message') or '').strip()
+    qr_id = str(qr_id or '').strip()
+    if not qr_id or method not in ('voice', 'sms', 'push'):
+        raise ApiError('invalid-argument', 'Unknown contact method.')
+    if method in ('sms', 'push') and not message:
+        raise ApiError('invalid-argument', 'Write a message first.')
+    if len(message) > LIMITS['body_max']:
+        raise ApiError('invalid-argument', 'This message is too long.')
+    snap = db.collection('multipurpose_qrs').document(qr_id).get()
+    tag = snap.to_dict() or {} if snap.exists else {}
+    if not snap.exists or tag.get('purpose') != 'multipurpose':
+        raise ApiError('not-found', 'This code isn’t a multipurpose QR.')
+    if tag.get('isAssigned') is not True or not tag.get('userID'):
+        raise ApiError('failed-precondition', 'This tag is not active.')
+    if tag.get('contactPaused') is True:
+        raise ApiError('failed-precondition', 'This tag is paused. Voice call, message, and push are off.')
+    owner = str(tag['userID'])
+    user_snap = db.collection('users').document(owner).get()
+    user = user_snap.to_dict() or {} if user_snap.exists else {}
+    settings_snap = db.collection('users').document(owner).collection('user-settings').document(owner).get()
+    settings = settings_snap.to_dict() or {} if settings_snap.exists else {}
+    status = str(user.get('liveStatus') or 'available').strip().lower()
+
+    if method == 'voice':
+        if not _flag(settings.get('enableNormalCall'), True):
+            raise ApiError('failed-precondition', 'Voice calls are turned off on this account.')
+        if status != 'available':
+            raise ApiError('failed-precondition', 'Not available for calls right now.')
+        return {'ok': True}
+    if method == 'sms':
+        if not _flag(settings.get('enableSms'), True):
+            raise ApiError('failed-precondition', 'Messages are turned off on this account.')
+        if status in ('do_not_disturb', 'dnd', 'do not disturb'):
+            raise ApiError('failed-precondition', 'Messaging is unavailable right now.')
+        return {'ok': True}
+
+    no_token = "Push isn't available on this account yet. There is no app notification token saved."
+    if not _flag(settings.get('enablePushNotification'), True):
+        raise ApiError('failed-precondition', 'Push notifications are turned off on this account.')
+    if not str(user.get('fcmToken') or '').strip():
+        raise ApiError('failed-precondition', no_token)
+    # New: the Cloud Function had no limit here.
+    ratelimit.hit(f'smart-tag-push:{caller}', limit=LIMITS['per_ten_minutes'], window_seconds=600,
+                  message='You have sent a lot of notifications. Please try again later.')
+    sent = send_to_user(db, owner, 'Multipurpose QR', message,
+                        {'type': 'multipurpose_alert', 'qrId': qr_id, 'method': 'push'}, caller=caller)
+    if not sent.get('success'):
+        if sent.get('error') == 'NO_TOKEN':
+            raise ApiError('failed-precondition', no_token)
+        if sent.get('error') == 'PUSH_DISABLED':
+            raise ApiError('failed-precondition', 'Push notifications are turned off on this account.')
+        raise ApiError('internal', 'Could not send the notification.')
+    return {'ok': True, 'message': 'Sent.'}

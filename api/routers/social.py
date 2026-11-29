@@ -27,6 +27,7 @@ these collections live from Firestore; the server is the writer.
     POST   /api/v1/push/user                             {userId, title, body, data?}  (was sendPushToUser)
     POST   /api/v1/push/token                            {token, title, body, data?}   (was sendPushToToken)
            Same result shape as the Cloud Functions: {success, error?, message?, ...}.
+    POST   /api/v1/multipurpose-qrs/{id}/contact         {method: voice|sms|push, message?}  (was contactSmartTag)
 """
 
 from __future__ import annotations
@@ -192,3 +193,8 @@ def push_to_user(request):
 @router.post('/push/token')
 def push_to_token(request):
     return push.push_to_token(firebase.firestore_db(), sender=_write(request), body=_body(request))
+
+
+@router.post('/multipurpose-qrs/{qr_id}/contact')
+def contact_smart_tag(request, qr_id: str):
+    return push.contact_smart_tag(firebase.firestore_db(), caller=_write(request), qr_id=qr_id, body=_body(request))
