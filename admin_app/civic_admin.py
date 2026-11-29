@@ -126,6 +126,9 @@ AWARENESS_CATEGORIES = {
 POINTS = {
     'report_verified': 5,
     'report_resolved': 10,
+    'owner_fast_response': 5,
+    'owner_response': 2,
+    'fast_response_ms': 30 * 60 * 1000,
     'daily_cap': 30,
 }
 
@@ -811,34 +814,33 @@ def evidence_bucket():
 
 
 def read_evidence(report: Dict[str, Any], index: int, bucket=None) -> Tuple[bytes, str]:
-    """Bytes and content type of one evidence photo. Only paths on the report."""
+    """Bytes and content type of one evidence photo. Only paths on the report.
+    Server copies first (civic.evidence), the Firebase bucket for old paths."""
+    from civic import evidence
+
     paths = report.get('evidence') or []
     if index < 0 or index >= len(paths):
         raise CivicAdminError('Photo not found.')
     path = paths[index]
-    if not path.startswith('civic_evidence/'):
+    if not evidence.is_valid_path(path):
         raise CivicAdminError('Photo not found.')
-    blob = (bucket or evidence_bucket()).blob(path)
-    data = blob.download_as_bytes()
-    return data, blob.content_type or 'image/jpeg'
+    try:
+        return evidence.read(path, bucket=bucket)
+    except evidence.EvidenceMissing:
+        raise CivicAdminError('Photo not found.')
 
 
 def delete_evidence_now(db, doc_id: str, admin_email: str, bucket=None) -> int:
     snap = db.collection(REPORTS).document(doc_id).get()
     if not snap.exists:
         raise CivicAdminError('That report no longer exists.')
+    from civic import evidence
+
     paths = [str(p) for p in ((snap.to_dict() or {}).get('evidencePaths') or []) if p]
-    bucket = bucket or evidence_bucket()
     deleted = 0
     for path in paths:
-        if not path.startswith('civic_evidence/'):
-            continue
-        try:
-            bucket.blob(path).delete()
+        if evidence.is_valid_path(path) and evidence.delete(path, bucket=bucket):
             deleted += 1
-        except Exception as exc:
-            if getattr(exc, 'code', None) != 404:
-                logger.warning('civic admin: evidence delete failed for %s: %s', path, exc)
     db.collection(REPORTS).document(doc_id).update({
         'evidencePaths': [],
         'evidenceDeleted': True,

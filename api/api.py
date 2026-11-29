@@ -9,7 +9,7 @@ from ninja import NinjaAPI
 from ninja.errors import AuthenticationError, HttpError, ValidationError
 
 from .errors import ApiError
-from .routers import activity, appconfig, checkout, documents, files, me, otp, referrals, social, vehicle_contact, vehicles
+from .routers import activity, appconfig, checkout, civic, documents, files, me, otp, referrals, social, vehicle_contact, vehicles
 
 logger = logging.getLogger(__name__)
 
@@ -91,3 +91,4 @@ api.add_router('/', vehicles.router)
 api.add_router('/', activity.router)
 api.add_router('/', social.router)
 api.add_router('/', files.router)
+api.add_router('/', civic.router)

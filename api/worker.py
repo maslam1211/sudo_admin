@@ -165,6 +165,15 @@ def _sync_files():
     return {'listed': result.get('listed'), 'copied': result.get('copied'), 'problems': len(result['problems'])}
 
 
+def _civic_evidence_cleanup():
+    """civicEvidenceCleanup: delete photos of reports past evidenceDeleteAfter."""
+    from civic import service as civic_service
+
+    from . import firebase
+
+    return {'cleared': civic_service.cleanup_evidence(firebase.firestore_db())}
+
+
 JOBS: list[Job] = [
     Job('heartbeat', timedelta(minutes=1), lambda: None, lease=timedelta(minutes=1)),
     # Only when the old in-web thread is off (SCHEDULED_PUSH_IN_WEB=0), so a
@@ -187,6 +196,7 @@ JOBS: list[Job] = [
     Job('sync_social', timedelta(minutes=10), lambda: _sync_social(False), lease=timedelta(minutes=10)),
     Job('sync_social_full', timedelta(days=1), lambda: _sync_social(True), lease=timedelta(hours=1)),
     Job('sync_files', timedelta(hours=6), _sync_files, lease=timedelta(hours=2)),
+    Job('civic_evidence_cleanup', timedelta(days=1), _civic_evidence_cleanup, lease=timedelta(hours=1)),
 ]
 
 

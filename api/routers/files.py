@@ -1,6 +1,7 @@
 """Photos stored on this server.
 
-    POST /api/v1/uploads          multipart: file, kind, vehicleId? qrId? chatId?  -> {id, url}
+    POST /api/v1/uploads          multipart: file, kind, vehicleId? qrId? chatId? requestId?  -> {id, url}
+                                  (kind civic_evidence is private: {id} only, url empty)
     GET  /api/v1/media/{id}.{ext} the file (no sign-in; public and unlisted files only)
 
 Private files (vehicle documents, CivicSense evidence) are never served here.
@@ -32,9 +33,10 @@ def upload(
     vehicleId: str | None = Form(None),
     qrId: str | None = Form(None),
     chatId: str | None = Form(None),
+    requestId: str | None = Form(None),
 ):
     data = file.read(uploads.MAX_UPLOAD_BYTES + 1)
-    fields = {'vehicleId': vehicleId, 'qrId': qrId, 'chatId': chatId}
+    fields = {'vehicleId': vehicleId, 'qrId': qrId, 'chatId': chatId, 'requestId': requestId}
     return 201, uploads.save_upload(request.auth.uid, kind, data, fields)
 
 

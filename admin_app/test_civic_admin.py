@@ -312,6 +312,8 @@ class StatusUpdateTests(Base):
 
 
 class FlagAndEvidenceTests(Base):
+    databases = {'default'}   # evidence looks up server copies (files.StoredFile)
+
     def test_flag_unflag_and_dispute(self):
         ca.set_abuse_flag(self.db, 'r1', True, 'a')
         self.assertTrue(self.store['civic_reports_private/r1']['abuseSuspected'])

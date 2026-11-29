@@ -36,9 +36,11 @@ KINDS = {
     'community_photo': ('community_media', StoredFile.PUBLIC),
     'parking_photo': ('markspot', StoredFile.UNLISTED),
     'chat_image': ('chat_images', StoredFile.UNLISTED),
+    # CivicSense report photos: private, readable only by the reporter and admins.
+    'civic_evidence': ('civic_evidence', StoredFile.PRIVATE),
 }
 IMAGE_TYPES = {'image/jpeg', 'image/png', 'image/webp', 'image/heic'}
-CONTEXT_FIELDS = ('vehicleId', 'qrId', 'chatId')
+CONTEXT_FIELDS = ('vehicleId', 'qrId', 'chatId', 'requestId')
 
 
 def media_url(row: StoredFile) -> str:
@@ -108,4 +110,5 @@ def save_upload(uid: str, kind: str, data: bytes, fields: dict) -> dict:
         logger.exception('upload: record failed uid=%s kind=%s', uid, kind)
         raise ApiError('internal', "Couldn't save the photo. Please try again.")
     StoredFile.objects.filter(id=row.id).update(copied_at=row.created_at, verified_at=row.created_at)
-    return {'id': row.id, 'url': media_url(row), 'contentType': content_type, 'size': len(data)}
+    url = '' if visibility == StoredFile.PRIVATE else media_url(row)
+    return {'id': row.id, 'url': url, 'contentType': content_type, 'size': len(data)}
