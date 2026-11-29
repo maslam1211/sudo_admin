@@ -112,6 +112,17 @@ def _parse_time(value):
 
 
 # ─── add a vehicle (AddNewVehicle use case) ──────────────────────────────────
+def _referral_on_vehicle(db, uid: str) -> None:
+    """Was the Cloud Function onVehicleCreatedMarkReferralSuccessful: a referred
+    user's first vehicle makes the referral successful. Never fails the add."""
+    try:
+        from referrals import service as referral_service
+
+        referral_service.mark_successful(db, uid)
+    except Exception:
+        logger.exception('vehicles: referral update for %s failed (sweep will retry)', uid)
+
+
 def add_vehicle(db, uid: str, body: dict) -> dict:
     plate = clean_plate(body.get('registrationNumber'))
     if not plate:
@@ -159,6 +170,7 @@ def add_vehicle(db, uid: str, body: dict) -> dict:
     ref = db.collection(VEHICLES).document()
     ref.set(doc)
     vehicle_id = ref.id
+    _referral_on_vehicle(db, uid)
     if not qr_id:
         _copy(db, VEHICLES, vehicle_id)
         return {'vehicle': vehicle_json(db, vehicle_id), 'qrLinked': False,

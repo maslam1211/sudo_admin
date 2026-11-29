@@ -48,6 +48,14 @@ class VehicleApiTests(TestCase):
                 'yearOfManufacturing': '2020', 'ownerContact': '+91 98000 00001', **over}
         return self.call('post', '/api/v1/vehicles', body)
 
+    def test_first_vehicle_makes_pending_referral_successful(self):
+        self.db.put('users/ref1', {'fullName': 'Ravi', 'referralStats': {'pendingReferrals': 1}})
+        self.db.put('referrals/r1', {'referrerUserId': 'ref1', 'referredUserId': 'u1', 'status': 'pending'})
+        self.assertEqual(self.add().status_code, 201)
+        self.assertEqual(self.db.docs['referrals/r1']['status'], 'successful')
+        stats = self.db.docs['users/ref1']['referralStats']
+        self.assertEqual((stats['pendingReferrals'], stats['successfulReferrals']), (0, 1))
+
     def test_add_with_qr_links_both_documents(self):
         r = self.add(qrId='Q1')
         self.assertEqual(r.status_code, 201, r.content)

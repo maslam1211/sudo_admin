@@ -100,6 +100,12 @@ RAZORPAY_KEY_SECRET = os.getenv('RAZORPAY_KEY_SECRET', '')
 # Razorpay dashboard → Webhooks → secret for /api/v1/webhooks/razorpay
 RAZORPAY_WEBHOOK_SECRET = os.getenv('RAZORPAY_WEBHOOK_SECRET', '')
 
+# Set to 1 once the Firebase Cloud Functions are deleted. Until then the
+# functions still send some pushes themselves (release announcements, the
+# "signed out on another device" push); the server sends them only after, so
+# nobody gets them twice.
+CLOUD_FUNCTIONS_RETIRED = os.getenv('CLOUD_FUNCTIONS_RETIRED', '0').strip() in ('1', 'true', 'yes')
+
 # PIN shown before login/register and for delete-data flow (override in production via env)
 ADMIN_GATE_PIN = os.getenv('ADMIN_GATE_PIN', '')
 # Encrypts admins' authenticator secrets in Firestore. Set it once in the

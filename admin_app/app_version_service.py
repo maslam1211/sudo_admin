@@ -323,12 +323,73 @@ def publish_config(db, platform: str, clean: dict, *, admin_email: str = '', adm
         'publishedBy': admin_email or admin_uid or 'admin',
     })
     config_ref = db.collection(CONFIG_COLLECTION).document(platform)
+    before = config_ref.get()
+    old_build = _as_int((before.to_dict() or {}).get('latestBuild')) if before.exists else 0
     history_ref = config_ref.collection(RELEASES_SUBCOLLECTION).document()
     batch = db.batch()
     batch.set(config_ref, doc)
     batch.set(history_ref, dict(doc, adminUid=admin_uid or ''))
     batch.commit()
     _import_after_publish(db, platform)
+    announce_release(platform, doc, old_build)
+
+
+APP_STORE_URLS = {
+    'android': 'https://play.google.com/store/apps/details?id=com.sudotag.sudo',
+    'ios': 'https://apps.apple.com/app/id6761091033',
+}
+
+
+def build_announcement(platform: str, after: dict, old_build: int):
+    """The "Update available" topic push (was onAppVersionPublished), or None."""
+    from firebase_admin import messaging
+
+    new_build = _as_int(after.get('latestBuild'))
+    if new_build <= old_build:            # only a new, higher build announces
+        return None
+    if after.get('updateEnabled') is False or after.get('notifyUsers') is False:
+        return None
+    mandatory = after.get('forceUpdate') is True or _as_int(after.get('minSupportedBuild')) >= new_build
+    version = str(after.get('latestVersion') or '').strip()
+    title = str(after.get('updateTitle') or '').strip() or ('Update required' if mandatory else 'Update available')
+    body = (str(after.get('updateMessage') or '').strip()
+            or f"A new version of SudoTag{f' ({version})' if version else ''} is ready. Tap to update.")
+    data = {'type': 'app_update', 'open_store': 'true',
+            'store_url': str(after.get('storeUrl') or '').strip() or APP_STORE_URLS[platform],
+            'latest_build': str(new_build), 'mandatory': 'true' if mandatory else 'false',
+            'notification_id': f'app_update_{platform}_{new_build}'}
+    kwargs = {'topic': f'app_update_{platform}', 'notification': messaging.Notification(title=title, body=body),
+              'data': data}
+    if platform == 'android':
+        kwargs['android'] = messaging.AndroidConfig(priority='high', notification=messaging.AndroidNotification(
+            channel_id='sudo_notifications', sound='sudotag_notify', visibility='public'))
+    else:
+        kwargs['apns'] = messaging.APNSConfig(
+            headers={'apns-priority': '10', 'apns-push-type': 'alert'},
+            payload=messaging.APNSPayload(aps=messaging.Aps(sound='default',
+                                                            custom_data={'interruption-level': 'active'})))
+    return messaging.Message(**kwargs)
+
+
+def announce_release(platform: str, after: dict, old_build: int) -> bool:
+    """Sends the announcement once the Cloud Functions are retired
+    (settings.CLOUD_FUNCTIONS_RETIRED); until then onAppVersionPublished sends
+    it, and sending here too would announce every release twice."""
+    from django.conf import settings
+
+    if not getattr(settings, 'CLOUD_FUNCTIONS_RETIRED', False):
+        return False
+    try:
+        message = build_announcement(platform, after, old_build)
+        if message is None:
+            return False
+        from firebase_admin import messaging
+
+        messaging.send(message)
+        return True
+    except Exception:
+        logger.exception('app update announcement for %s failed', platform)
+        return False
 
 
 def list_releases(db, platform: str, limit: int = 20) -> list[dict]:
