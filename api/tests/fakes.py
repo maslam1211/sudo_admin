@@ -185,16 +185,24 @@ class UserNotFoundError(Exception):
     pass
 
 
+class EmailAlreadyExistsError(Exception):
+    pass
+
+
 class FakeUser:
-    def __init__(self, uid, phone_number=None):
+    def __init__(self, uid, phone_number=None, email=None, email_verified=False, disabled=False):
         self.uid = uid
         self.phone_number = phone_number
+        self.email = email
+        self.email_verified = email_verified
+        self.disabled = disabled
 
 
 class FakeAuth:
     """firebase_admin.auth subset used by the OTP login."""
 
     UserNotFoundError = UserNotFoundError
+    EmailAlreadyExistsError = EmailAlreadyExistsError
 
     def __init__(self):
         self.users: dict[str, FakeUser] = {}
@@ -211,14 +219,27 @@ class FakeAuth:
             raise UserNotFoundError(uid)
         return self.users[uid]
 
-    def create_user(self, uid=None, phone_number=None):
+    def get_user_by_email(self, email):
+        for user in self.users.values():
+            if user.email == email:
+                return user
+        raise UserNotFoundError(email)
+
+    def create_user(self, uid=None, phone_number=None, email=None, email_verified=False):
+        if email and any(u.email == email for u in self.users.values()):
+            raise EmailAlreadyExistsError(email)
         uid = uid or f'new{next(_ids)}'
-        self.users[uid] = FakeUser(uid, phone_number)
+        self.users[uid] = FakeUser(uid, phone_number, email=email, email_verified=email_verified)
         self.created.append(uid)
         return self.users[uid]
 
-    def update_user(self, uid, phone_number=None):
-        self.users[uid].phone_number = phone_number
+    _KEEP = object()
+
+    def update_user(self, uid, phone_number=_KEEP, email_verified=_KEEP):
+        if phone_number is not FakeAuth._KEEP:
+            self.users[uid].phone_number = phone_number
+        if email_verified is not FakeAuth._KEEP:
+            self.users[uid].email_verified = email_verified
 
     def create_custom_token(self, uid):
         return f'token-for-{uid}'.encode()

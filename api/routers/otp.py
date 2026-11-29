@@ -8,6 +8,9 @@ which shipped the MSG91 auth key inside the app) and the Cloud Function
     POST /api/v1/auth/otp/resend   {phone}            public
     POST /api/v1/auth/otp/verify   {phone, otp}       public -> {customToken}
     POST /api/v1/phone/otp/verify  {phone, otp}       signed in -> {verified}
+
+    POST /api/v1/auth/email-otp/send    {email}       public  (was sendEmailOtp)
+    POST /api/v1/auth/email-otp/verify  {email, otp}  public -> {customToken}  (was verifyEmailOtpAndGetToken)
 """
 
 from __future__ import annotations
@@ -20,7 +23,7 @@ from ninja import Router, Schema
 
 from admin_app import msg91_otp
 
-from .. import firebase, ratelimit
+from .. import email_otp, firebase, ratelimit
 from ..errors import ApiError
 from ..security import check_app_check, client_ip, firebase_auth
 
@@ -218,3 +221,27 @@ def phone_otp_verify(request, body: PhoneOtpIn):
                   message='Too many wrong codes. Request a new code in 15 minutes.')
     _verify_with_msg91(phone, code)
     return {'verified': True, 'phone': phone[-10:]}
+
+
+class EmailIn(Schema):
+    email: str
+
+
+class EmailOtpIn(Schema):
+    email: str
+    otp: str
+
+
+@public_router.post('/email-otp/send')
+def send_email_otp(request, body: EmailIn):
+    check_app_check(request)
+    return email_otp.send_code(firebase.firestore_db(), raw_email=body.email, ip=client_ip(request))
+
+
+@public_router.post('/email-otp/verify')
+def verify_email_otp(request, body: EmailOtpIn):
+    check_app_check(request)
+    ip = client_ip(request)
+    if ip:
+        ratelimit.hit(f'email-otp-verify:ip:{ip}', limit=60, window_seconds=3600)
+    return email_otp.verify_code(firebase.firestore_db(), raw_email=body.email, raw_code=body.otp)
