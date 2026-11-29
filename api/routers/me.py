@@ -12,6 +12,14 @@
     GET    /api/v1/me/blocks                POST {userId, name?, picture?}   DELETE /me/blocks/{userId}
     GET    /api/v1/me/family                POST {name, relation, contactNumber}
     PUT    /api/v1/me/family/{id}           DELETE /api/v1/me/family/{id}
+    (PATCH /me/profile also takes latitude + longitude with the address fields)
+
+    POST   /api/v1/me/session               {deviceId, sessionNonce, deviceInfo?}  this phone holds the sign-in
+    PUT    /api/v1/me/fcm-token             {token, deviceId}
+    POST   /api/v1/me/fcm-token/clear       {deviceId, token?}   on sign-out
+    POST   /api/v1/me/presence              {online?: bool}       online / last seen
+    GET    /api/v1/me/daily-usage/{kind}    POST same: count one  (chat-image, chat-notification, push-notification)
+    POST   /api/v1/me/delete-account        needs a sign-in in the last 5 minutes
 """
 
 from __future__ import annotations
@@ -20,7 +28,7 @@ import json
 
 from ninja import Router
 
-from accounts import service
+from accounts import deletion, device, service
 
 from .. import firebase, ratelimit
 from ..errors import ApiError
@@ -29,6 +37,7 @@ from ..security import firebase_auth
 router = Router(tags=['me'], auth=firebase_auth)
 
 WRITES_PER_UID_HOUR = 120
+DEVICE_WRITES_PER_UID_HOUR = 600   # token, presence, usage: frequent and small
 
 
 def _body(request) -> dict:
@@ -118,3 +127,46 @@ def update_family(request, member_id: str):
 @router.delete('/me/family/{member_id}')
 def delete_family(request, member_id: str):
     return service.delete_family(firebase.firestore_db(), _write(request), member_id)
+
+
+def _device_write(request) -> str:
+    uid = request.auth.uid
+    ratelimit.hit(f'me-device:{uid}', limit=DEVICE_WRITES_PER_UID_HOUR, window_seconds=3600)
+    return uid
+
+
+@router.post('/me/session')
+def claim_session(request):
+    return device.claim_session(firebase.firestore_db(), _device_write(request), _body(request))
+
+
+@router.put('/me/fcm-token')
+def save_fcm_token(request):
+    return device.save_fcm_token(firebase.firestore_db(), _device_write(request), _body(request))
+
+
+@router.post('/me/fcm-token/clear')
+def clear_fcm_token(request):
+    return device.clear_fcm_token(firebase.firestore_db(), _device_write(request), _body(request))
+
+
+@router.post('/me/presence')
+def presence(request):
+    return device.set_presence(firebase.firestore_db(), _device_write(request), _body(request).get('online'))
+
+
+@router.get('/me/daily-usage/{kind}')
+def daily_usage(request, kind: str):
+    return device.usage(firebase.firestore_db(), request.auth.uid, kind)
+
+
+@router.post('/me/daily-usage/{kind}')
+def record_daily_usage(request, kind: str):
+    return device.record_usage(firebase.firestore_db(), _device_write(request), kind)
+
+
+@router.post('/me/delete-account')
+def delete_account(request):
+    uid = request.auth.uid
+    ratelimit.hit(f'me-delete:{uid}', limit=5, window_seconds=3600)
+    return deletion.delete_account(firebase.firestore_db(), uid, claims=request.auth.claims)

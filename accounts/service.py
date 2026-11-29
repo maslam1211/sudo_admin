@@ -155,8 +155,20 @@ def complete_profile(db, uid: str, *, full_name: str, email: str = '', phone: st
     if existing.get('createdAt') is None:
         patch['createdAt'] = _now()
     _user_ref(db, uid).set(patch, merge=True)
+    if not existing.get('referralCode'):
+        _assign_referral_code(db, uid)
     _copy(db, uid)
     return me(uid)
+
+
+def _assign_referral_code(db, uid: str) -> None:
+    """Was the Cloud Function onUserCreatedAssignReferralCode. Never fails the save."""
+    try:
+        from referrals import service as referral_service
+
+        referral_service.ensure_code(db, uid)
+    except Exception:
+        logger.exception('accounts: referral code for %s not assigned (the app asks again later)', uid)
 
 
 def update_profile(db, uid: str, changes: dict) -> dict:
@@ -209,6 +221,16 @@ def update_profile(db, uid: str, changes: dict) -> dict:
             patch['liveStatusCustomText'] = text
         else:
             patch['liveStatusCustomText'] = _fs().DELETE_FIELD
+
+    if changes.get('latitude') is not None or changes.get('longitude') is not None:
+        try:
+            lat, lng = float(changes.get('latitude')), float(changes.get('longitude'))
+        except (TypeError, ValueError):
+            raise ApiError('invalid-argument', 'Invalid location.')
+        if not (-90 <= lat <= 90 and -180 <= lng <= 180) or lat != lat or lng != lng:
+            raise ApiError('invalid-argument', 'Invalid location.')
+        # Saved with the address so the town shown never belongs to an old position.
+        patch.update({'latitude': lat, 'longitude': lng, 'updatedAt': _fs().SERVER_TIMESTAMP})
 
     if not patch:
         return me(uid)

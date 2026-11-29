@@ -121,8 +121,8 @@ class FakeQuery:
     def where(self, field=None, op=None, value=None, *, filter=None):
         if filter is not None:
             field, op, value = filter.field_path, filter.op_string, filter.value
-        assert op == '==', op
-        return FakeQuery(self._db, self._path, self._filters + ((field, value),), self._limit)
+        assert op in ('==', 'array_contains'), op
+        return FakeQuery(self._db, self._path, self._filters + ((field, op, value),), self._limit)
 
     def limit(self, n):
         return FakeQuery(self._db, self._path, self._filters, n)
@@ -136,7 +136,8 @@ class FakeQuery:
         for path, data in self._db.docs.items():
             if not path.startswith(prefix) or '/' in path[len(prefix):]:
                 continue
-            if all(data.get(f) == v for f, v in self._filters):
+            if all(data.get(f) == v if op == '==' else v in (data.get(f) or [])
+                   for f, op, v in self._filters):
                 out.append(FakeSnap(FakeDocRef(self._db, path), data))
         return out[: self._limit] if self._limit else out
 
@@ -240,6 +241,11 @@ class FakeAuth:
             self.users[uid].phone_number = phone_number
         if email_verified is not FakeAuth._KEEP:
             self.users[uid].email_verified = email_verified
+
+    def delete_user(self, uid):
+        if uid not in self.users:
+            raise UserNotFoundError(uid)
+        del self.users[uid]
 
     def create_custom_token(self, uid):
         return f'token-for-{uid}'.encode()
