@@ -331,7 +331,10 @@ def handle_webhook_event(db, event: dict) -> str:
         return 'ignored'
     order = Order.objects.filter(razorpay_order_id=rp_order_id, master=MASTER_POSTGRES).first()
     if order is None:
-        return 'unknown-order'  # Cloud Function / website order: handled there
+        from . import subscriptions
+
+        outcome = subscriptions.handle_webhook_payment(db, payment_id=payment_id, rp_order_id=rp_order_id)
+        return 'unknown-order' if outcome == 'not-a-plan' else outcome  # website order: handled there
     if order.payment_verified:
         return 'already-paid'
     try:

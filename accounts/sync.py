@@ -107,6 +107,11 @@ def _store_sub(uid: str, sub_path: str, doc_id: str, data: dict, seen_sub: set) 
     seen_sub.add(('sub', path))
 
 
+def store_sub_document(uid: str, subcollection: str, doc_id: str, data: dict) -> None:
+    """Copy one users/{uid}/{subcollection}/{doc_id} document written by the API."""
+    _store_sub(uid, f'users/{uid}/{subcollection}', doc_id, data or {}, set())
+
+
 def import_user(db, uid: str) -> None:
     """One user's profile, settings and every subcollection document."""
     ref = db.collection('users').document(uid)

@@ -8,10 +8,18 @@
     POST /api/v1/orders/{id}/payment               signed in  {razorpayPaymentId, razorpaySignature?}
     POST /api/v1/orders/{id}/payment-failed        signed in
     POST /api/v1/orders/{id}/cancel                signed in
+    GET  /api/v1/subscriptions                     signed in  (my scan / transfer plans)
+    POST /api/v1/subscriptions/order               signed in  {productId} -> Razorpay order
+    POST /api/v1/subscriptions/confirm             signed in  {productId, razorpayPaymentId, razorpayOrderId}
+    POST /api/v1/fleet/subscription/order          signed in  {planId, billingCycle, fleetName}
+    POST /api/v1/fleet/subscription/confirm        signed in  {planId, billingCycle, fleetName, gstin?, city?,
+                                                               razorpayPaymentId, razorpayOrderId}
     POST /api/v1/webhooks/razorpay                 Razorpay (X-Razorpay-Signature)
 
 Replaces the Cloud Functions createOrder, validateCheckoutCoupon,
-listCheckoutCoupons and verifyPayment, and the app's direct order writes.
+listCheckoutCoupons, verifyPayment, createProductSubscriptionOrder,
+confirmProductSubscription, createFleetSubscriptionOrder and
+confirmFleetSubscription, and the app's direct order writes.
 """
 
 from __future__ import annotations
@@ -23,7 +31,7 @@ from django.conf import settings
 from django.http import JsonResponse
 from ninja import Router, Schema
 
-from commerce import razorpay_guard, service
+from commerce import razorpay_guard, service, subscriptions
 
 from .. import firebase, ratelimit
 from ..errors import ApiError
@@ -35,6 +43,7 @@ public_router = Router(tags=['checkout'])
 router = Router(tags=['checkout'], auth=firebase_auth)
 
 ORDERS_PER_UID_HOUR = 20
+PLAN_ORDERS_PER_UID_HOUR = 20
 
 
 class QuoteIn(Schema):
@@ -117,6 +126,54 @@ def payment_failed(request, order_id: str):
 def cancel_order(request, order_id: str):
     order = service.cancel_order(firebase.firestore_db(), uid=request.auth.uid, order_id=order_id)
     return {'order': service.order_json(order)}
+
+
+def _json_body(request) -> dict:
+    try:
+        payload = json.loads(request.body or b'{}')
+    except (TypeError, ValueError):
+        raise ApiError('invalid-argument', 'Invalid request.')
+    if not isinstance(payload, dict):
+        raise ApiError('invalid-argument', 'Invalid request.')
+    return payload
+
+
+def _plan_order_limit(uid: str) -> None:
+    ratelimit.hit(f'plan-order:{uid}', limit=PLAN_ORDERS_PER_UID_HOUR, window_seconds=3600,
+                  message='Too many payments started. Please try again later.')
+
+
+@router.get('/subscriptions')
+def my_subscriptions(request):
+    return {'subscriptions': subscriptions.product_subscriptions(firebase.firestore_db(), request.auth.uid)}
+
+
+@router.post('/subscriptions/order')
+def subscription_order(request):
+    body = _json_body(request)
+    _plan_order_limit(request.auth.uid)
+    return subscriptions.create_product_order(firebase.firestore_db(), uid=request.auth.uid,
+                                              product_id=body.get('productId'))
+
+
+@router.post('/subscriptions/confirm')
+def subscription_confirm(request):
+    body = _json_body(request)
+    return subscriptions.confirm_product(
+        firebase.firestore_db(), uid=request.auth.uid, product_id=body.get('productId'),
+        payment_id=body.get('razorpayPaymentId'), order_id=body.get('razorpayOrderId'))
+
+
+@router.post('/fleet/subscription/order')
+def fleet_subscription_order(request):
+    body = _json_body(request)
+    _plan_order_limit(request.auth.uid)
+    return subscriptions.create_fleet_order(firebase.firestore_db(), uid=request.auth.uid, body=body)
+
+
+@router.post('/fleet/subscription/confirm')
+def fleet_subscription_confirm(request):
+    return subscriptions.confirm_fleet(firebase.firestore_db(), uid=request.auth.uid, body=_json_body(request))
 
 
 @public_router.post('/webhooks/razorpay')
