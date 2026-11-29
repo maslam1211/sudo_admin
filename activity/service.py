@@ -219,39 +219,11 @@ def _own_fleet(db, uid: str, fleet_id: str):
 
 
 def activate_fleet(db, uid: str, body: dict) -> dict:
-    """FleetStore.activateFree. The app activates fleets without payment today;
-    the server keeps that, but the plan's limits and the expiry come from
-    the plan table, not from the request."""
-    plan_id = str(body.get('planId') or '')
-    if plan_id not in FLEET_PLANS:
-        raise ApiError('invalid-argument', 'Unknown fleet plan.')
-    cycle = 'yearly' if body.get('billingCycle') == 'yearly' else 'monthly'
-    name = _short(body.get('name'), 80)
-    if len(name) < 2:
-        raise ApiError('invalid-argument', 'Enter your company or fleet name.')
-    gstin = _short(body.get('gstin'), 20).upper()
-    data = {
-        'ownerId': uid, 'name': name, 'planId': plan_id, 'billingCycle': cycle,
-        'subscriptionStatus': 'active',
-        'subscriptionExpiresAt': _now() + timedelta(days=365 if cycle == 'yearly' else 30),
-        **FLEET_PLANS[plan_id],
-        'updatedAt': _fs().SERVER_TIMESTAMP,
-    }
-    if gstin:
-        data['gstin'] = gstin
-    fleet_id = str(body.get('fleetId') or '').strip()
-    if not fleet_id:
-        # One fleet per owner (the app shows the first): reuse it if it exists.
-        existing = list(db.collection('fleets').where('ownerId', '==', uid).limit(1).stream())
-        fleet_id = existing[0].id if existing else ''
-    if fleet_id:
-        ref, _ = _own_fleet(db, uid, fleet_id)
-        ref.set({**data, 'gstin': gstin or _fs().DELETE_FIELD}, merge=True)
-    else:
-        ref = db.collection('fleets').document()
-        ref.set({**data, 'createdAt': _fs().SERVER_TIMESTAMP})
-    _copy(db, 'fleets', ref.id)
-    return _read(db, 'fleets', ref.id)
+    """Free fleet activation is gone (decided 2026-11-29): a fleet plan turns on
+    only after a verified payment, through /fleet/subscription/order and
+    /fleet/subscription/confirm (commerce.subscriptions)."""
+    raise ApiError('failed-precondition', 'Fleet plans need payment. Update the app to continue.',
+                   extra={'reason': 'payment-required'})
 
 
 def update_fleet(db, uid: str, fleet_id: str, body: dict) -> dict:

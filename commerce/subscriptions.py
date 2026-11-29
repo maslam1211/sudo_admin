@@ -339,4 +339,7 @@ def handle_webhook_payment(db, *, payment_id: str, rp_order_id: str) -> str:
     except ApiError as exc:
         logger.warning('webhook: plan %s for %s not activated: %s', rp_order_id, uid, exc.message)
         return 'rejected'
+    from api import refresh_ping
+
+    refresh_ping.send(db, uid, 'subscriptions' if kind == NOTE_PRODUCT else 'fleet')
     return 'plan-activated'

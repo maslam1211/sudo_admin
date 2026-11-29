@@ -5,7 +5,7 @@
                                                 owner:   ownerAcknowledged, resolutionStatus
     POST   /api/v1/parking-spots                {latitude, longitude, vehicleNumber?, notes?, imageUrls?}
     DELETE /api/v1/parking-spots/{id}
-    POST   /api/v1/fleet/activate               {fleetId?, name, gstin?, planId, billingCycle}
+    POST   /api/v1/fleet/activate               refused: fleet plans are paid (/fleet/subscription/*)
     PATCH  /api/v1/fleet/{id}                   {name, gstin?, city?}
     POST   /api/v1/fleet/{id}/drivers           {name, contactNumber, note?}
     PUT    /api/v1/fleet/drivers/{id}           DELETE /api/v1/fleet/drivers/{id}

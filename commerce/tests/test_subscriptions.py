@@ -188,3 +188,32 @@ class PlanWebhookTests(PlanBase):
         self.assertEqual(self.post_event('pay_8', order['id']), 'plan-activated')
         fleets = list(self.db.collection('fleets').where('ownerId', '==', 'u1').stream())
         self.assertEqual(len(fleets), 1)
+
+
+class RefreshPingTests(PlanBase):
+    def test_webhook_activation_pings_the_device_silently(self):
+        from unittest import mock
+
+        from api import refresh_ping
+
+        self.db.put('users/u1', {'fcmToken': 'tok-1'})
+        order = self.call('post', '/api/v1/subscriptions/order', {'productId': 'scan_smart'}).json()
+        self.captured('pay_7', order['id'], 15900)
+        with override_settings(RAZORPAY_WEBHOOK_SECRET='whsec'), \
+                mock.patch('firebase_admin.messaging.send') as send:
+            outcome = PlanWebhookTests.post_event(self, 'pay_7', order['id'])
+        self.assertEqual(outcome, 'plan-activated')
+        message = send.call_args.args[0]
+        self.assertEqual((message.token, message.data), ('tok-1', {'type': 'refresh', 'topics': 'subscriptions'}))
+        self.assertIsNone(message.notification)
+        self.assertTrue(message.apns.payload.aps.content_available)
+
+    def test_ping_never_raises(self):
+        from unittest import mock
+
+        from api import refresh_ping
+
+        self.db.put('users/u1', {'fcmToken': 'tok-1'})
+        with mock.patch('firebase_admin.messaging.send', side_effect=RuntimeError('fcm down')):
+            self.assertFalse(refresh_ping.send(self.db, 'u1', 'fleet'))
+        self.assertFalse(refresh_ping.send(self.db, 'nobody', 'fleet'))

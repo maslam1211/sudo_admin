@@ -95,30 +95,28 @@ class ActivityApiTests(TestCase):
                          datetime(2027, 1, 31, tzinfo=timezone.utc))
         self.assertEqual(self.call('patch', '/api/v1/documents/d1', {'expiryDate': 'soon'}).status_code, 400)
 
-    def test_fleet_limits_and_expiry_come_from_the_plan(self):
+    def _paid_fleet(self, fid='f1'):
+        self.db.docs[f'fleets/{fid}'] = {'ownerId': 'owner', 'name': 'Asha Travels', 'planId': 'starter',
+                                         'subscriptionStatus': 'active', 'vehicleLimit': 10, 'driverLimit': 10}
+        return fid
+
+    def test_free_fleet_activation_is_refused(self):
         r = self.call('post', '/api/v1/fleet/activate', {'name': 'Asha Travels', 'planId': 'starter',
-                                                         'billingCycle': 'yearly', 'vehicleLimit': 9999,
-                                                         'driverLimit': 9999, 'subscriptionExpiresAt': '2099-01-01'})
-        self.assertEqual(r.status_code, 200, r.content)
-        fid = r.json()['id']
-        f = self.db.docs[f'fleets/{fid}']
-        self.assertEqual((f['ownerId'], f['vehicleLimit'], f['driverLimit'], f['subscriptionStatus']),
-                         ('owner', 10, 10, 'active'))
-        days = (f['subscriptionExpiresAt'] - datetime.now(timezone.utc)).days
-        self.assertIn(days, (364, 365))
-        self.assertNotIn('gstin', f)
-        again = self.call('post', '/api/v1/fleet/activate', {'name': 'Asha Travels', 'planId': 'business',
-                                                             'gstin': '32abcde1234f1z5'}).json()
-        self.assertEqual(again['id'], fid)                      # one fleet per owner
-        self.assertEqual((self.db.docs[f'fleets/{fid}']['driverLimit'], self.db.docs[f'fleets/{fid}']['gstin']),
-                         (50, '32ABCDE1234F1Z5'))
-        self.assertEqual(self.call('post', '/api/v1/fleet/activate', {'name': 'X Y', 'planId': 'platinum'}).status_code,
-                         400)
+                                                         'billingCycle': 'yearly'})
+        self.assertNotEqual(r.status_code, 200)
+        self.assertEqual(r.json()['error']['reason'], 'payment-required')
+        self.assertFalse([k for k in self.db.docs if k.startswith('fleets/')])
+
+    def test_fleet_profile_edit_is_owner_only(self):
+        fid = self._paid_fleet()
         self.assertEqual(self.call('patch', f'/api/v1/fleet/{fid}', {'name': 'Hack'}, uid='other').status_code, 404)
+        r = self.call('patch', f'/api/v1/fleet/{fid}', {'name': 'Asha Cabs', 'gstin': '32abcde1234f1z5'})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self.db.docs[f'fleets/{fid}']['gstin'], '32ABCDE1234F1Z5')
         self.assertEqual(Fleet.objects.get(id=fid).owner_id, 'owner')
 
     def test_drivers_respect_the_plan_and_owner(self):
-        fid = self.call('post', '/api/v1/fleet/activate', {'name': 'Asha Travels', 'planId': 'starter'}).json()['id']
+        fid = self._paid_fleet()
         self.db.docs[f'fleets/{fid}']['driverLimit'] = 1
         r = self.call('post', f'/api/v1/fleet/{fid}/drivers', {'name': 'Manu', 'contactNumber': '+91 98000 00004'})
         self.assertEqual(r.status_code, 201, r.content)
