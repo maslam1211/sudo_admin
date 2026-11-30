@@ -392,16 +392,18 @@ def _snapshot(client, row: FirestoreDocument | None, path: str, fields=None) -> 
 # ─── queries ─────────────────────────────────────────────────────────────────
 class PgQuery:
     def __init__(self, client: 'PgClient', collection_path: str, filters=(), orders=(),
-                 limit: int | None = None, fields: list[str] | None = None):
+                 limit: int | None = None, fields: list[str] | None = None, after=None):
         self._client = client
         self._collection_path = collection_path
         self._filters = tuple(filters)
         self._orders = tuple(orders)
         self._limit = limit
         self._fields = fields
+        self._after = after   # (doc_id, data) of the start_after cursor
 
     def _copy(self, **changes) -> 'PgQuery':
-        kw = dict(filters=self._filters, orders=self._orders, limit=self._limit, fields=self._fields)
+        kw = dict(filters=self._filters, orders=self._orders, limit=self._limit, fields=self._fields,
+                  after=self._after)
         kw.update(changes)
         return PgQuery(self._client, self._collection_path, **kw)
 
@@ -426,6 +428,25 @@ class PgQuery:
 
     def count(self, alias=None):
         return PgAggregationQuery(self, alias)
+
+    def start_after(self, document_fields_or_snapshot):
+        snap = document_fields_or_snapshot
+        if not isinstance(snap, PgDocumentSnapshot) or snap._data is None:
+            raise ValueError('start_after needs an existing document snapshot')
+        return self._copy(after=(snap.id, snap._data))
+
+    def _after_cursor(self, row, data) -> bool:
+        """True when (row, data) sorts strictly after the cursor."""
+        cursor_id, cursor = self._after
+        for fp, desc in self._orders:
+            a = _sort_key(_field(data, row.doc_id, fp))
+            b = _sort_key(_field(cursor, cursor_id, fp))
+            if a != b:
+                return (a < b) if desc else (a > b)
+        last_desc = self._orders[-1][1] if self._orders else False
+        if row.doc_id == cursor_id:
+            return False
+        return (row.doc_id < cursor_id) if last_desc else (row.doc_id > cursor_id)
 
     # ── execution ──
     def _rows(self, lock: bool):
@@ -463,6 +484,8 @@ class PgQuery:
                 items.sort(key=lambda it, fp=fp: _sort_key(_field(it[1], it[0].doc_id, fp)), reverse=desc)
         else:
             items.sort(key=lambda it: it[0].doc_id)
+        if self._after is not None:
+            items = [(r, d) for r, d in items if self._after_cursor(r, d)]
         if self._limit is not None:
             items = items[:self._limit]
         return items

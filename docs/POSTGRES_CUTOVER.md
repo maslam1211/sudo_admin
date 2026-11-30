@@ -37,32 +37,24 @@ Guards:
 
 The switch is safe only when nothing reads or writes Firestore directly.
 
-### 1. App reads → API (sudo repo, branch `sudotag-api-migration`)
+### 1. App reads → API — done (2026-12-01)
 
-App writes already go through the API (bf228729). About 140 read sites
-remain. Each becomes an API endpoint (reading through `firestore_db()`), and
-each live listener becomes `watchApi(key, topic, load)` refreshed by
-`api/refresh_ping.send(...)` after the server writes.
+App writes already went through the API (bf228729). The app's reads now go
+through `/api/v1/store/get` and `/api/v1/store/query` (api/routers/store.py).
+On the app side, `ApiFirestore.instance`
+(lib/data/services/api_firestore.dart) replaces every
+`FirebaseFirestore.instance`, with the same query API, so model code did not
+change. Each returned document passes `api/docread.py`, a port of the read
+side of firestore.rules (default deny). Other users' push and session tokens
+are never returned. Live screens reload on refresh pushes, on resume, and on
+a short poll (5–60 s by collection).
 
-| Area | App files | Notes |
-|---|---|---|
-| Vehicles, QR, multipurpose | vehicle_store, qr_code_store, usermodel_provider, edit_vehicle_cubit, add_new_vehicle, multipurpose_* screens, notification_detail_screen | search by plate returns public fields only |
-| Vehicle documents, parking, scans | vehicle_document_store, parking_spot_store, vehicle_scan_store, dashboard, document_reminder_service | |
-| Fleet, drivers, calls, transfers | fleet_store, call_repository, voice_call_history_service, call_history_screen, vehicle_transfer_store | |
-| Users (own + other people's public profile) | user_store, login_cubit, profile, settings_page, complete_user_profile_screen, usermodel_provider, user_profile_photo_utils, chat tiles | other users: name/photo only |
-| Settings, blocks, family | user_store, blocked_users_store, family_member_store, multipurpose_connect_screen | `/me/*` reads exist; switch the app |
-| Notifications, in-app inbox | notification_store, in_app_notification_global_listener, notification_inbox_hive_sync, home_widget_sync, call_history_screen | |
-| Chat | chat_store, chat_cubit, conversation_screen, chat_message_hive_sync, chat_repository_impl | |
-| Community | community_store (posts, likes, saves, comments, profiles) | |
-| CivicSense | civic_store (reports, owner alerts, awareness, stats, points, ledger, leaderboard) | |
-| Partner Programme | partner_repository, partner_models | |
-| Referrals | referral_store | `/referrals` exists; switch the app |
-| App config, ads, plan prices, update policy | app_update_service, dashboard (ads), admin_plan_prices | |
-| Presence, session, location, FCM token reads | user_presence_service, active_session_guard, location_store, fcm_token_service | |
-| Lost mode, scan notify, call routing | lost_mode_*_service, vehicle_scan_notify_service, sudotag_call_routing_service | |
+The app still depends on the `cloud_firestore` package for the `Timestamp`,
+`GeoPoint` and `FieldValue` types only. It makes no Firestore calls.
+Follow-up: drop the package once the models use plain `DateTime`.
 
-When done: `cloud_firestore` is removed from `pubspec.yaml`. Nothing in the
-app can touch Firestore after that.
+Follow-up: queries return at most 2,000 documents. Move unbounded counters
+(e.g. activated QRs) to `count()`.
 
 ### 2. Cloud Functions retired
 
