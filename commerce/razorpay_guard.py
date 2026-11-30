@@ -112,9 +112,9 @@ def webhook_signature_matches(body: bytes, signature: str, secret: str) -> bool:
 def _claim_in_firestore(db, ref, purpose: str, uid: str) -> None:
     """Transactional, like payment_guard.claimPayment, so this and the Cloud
     Function can never both claim one payment."""
-    from google.cloud import firestore as gcf
+    from api.firebase import transactional
 
-    @gcf.transactional
+    @transactional
     def run(tx):
         snap = ref.get(transaction=tx)
         if snap.exists:

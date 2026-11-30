@@ -281,8 +281,9 @@ def admin_config_payload(platform: str, config: Optional[dict]) -> dict:
 # ── Firestore ────────────────────────────────────────────────────────────────
 
 def get_db():
-    from firebase_admin import firestore
-    return firestore.client()
+    from api.firebase import firestore_db
+
+    return firestore_db()
 
 
 def get_config(db, platform: str) -> Optional[dict]:

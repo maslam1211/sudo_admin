@@ -277,8 +277,14 @@ def run_full_mirror(*, db, auth=None, bucket=None, storage_root: Path | None = N
     stats: dict = {}
     status = 'ok'
     errors: list[str] = []
+    from .firebase import postgres_is_master
+
+    # After the cutover PostgreSQL holds the data; copying Firestore again
+    # would overwrite it with stale documents.
+    firestore_step = None if db is None or postgres_is_master() else \
+        (lambda: mirror_firestore(db, collections=collections))
     for name, step in (
-        ('firestore', lambda: mirror_firestore(db, collections=collections)),
+        ('firestore', firestore_step),
         ('auth', (lambda: mirror_auth(auth)) if auth is not None else None),
         ('storage', (lambda: mirror_storage(bucket, storage_root)) if bucket is not None else None),
     ):

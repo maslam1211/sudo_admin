@@ -48,7 +48,9 @@ logger = logging.getLogger(__name__)
 
 
 def _db():
-    return firestore.client()
+    from api.firebase import firestore_db
+
+    return firestore_db()
 
 
 def _copy(db):
@@ -360,7 +362,7 @@ def _run_tx(db, fn):
     """Run fn(transaction) in a Firestore transaction (patched in tests)."""
     transaction = db.transaction()
 
-    @firestore.transactional
+    @_transactional
     def _inner(tx):
         return fn(tx)
 
@@ -545,3 +547,10 @@ def is_active_code(code: str, db=None) -> bool:
     db = db or _db()
     snap = db.collection('partnerCodes').document(code).get()
     return bool(snap.exists and (snap.to_dict() or {}).get('active') is True)
+
+
+def _transactional(fn):
+    """Transaction on either store (api.firebase.transactional)."""
+    from api.firebase import transactional
+
+    return transactional(fn)

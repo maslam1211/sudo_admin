@@ -106,6 +106,14 @@ RAZORPAY_WEBHOOK_SECRET = os.getenv('RAZORPAY_WEBHOOK_SECRET', '')
 # nobody gets them twice.
 CLOUD_FUNCTIONS_RETIRED = os.getenv('CLOUD_FUNCTIONS_RETIRED', '0').strip() in ('1', 'true', 'yes')
 
+# Where documents live. 'firestore' (default) until the cutover; 'postgres'
+# after it: api.firebase.firestore_db() then returns api.pgstore.PgClient over
+# mirror_firestore_document and nothing is read from or written to Firestore
+# (Firebase keeps Auth and FCM only). See docs/POSTGRES_CUTOVER.md.
+DATA_STORE = os.getenv('DATA_STORE', 'firestore').strip().lower()
+if DATA_STORE not in ('firestore', 'postgres'):
+    raise ValueError("DATA_STORE must be 'firestore' or 'postgres'")
+
 # PIN shown before login/register and for delete-data flow (override in production via env)
 ADMIN_GATE_PIN = os.getenv('ADMIN_GATE_PIN', '')
 # Encrypts admins' authenticator secrets in Firestore. Set it once in the
@@ -323,6 +331,9 @@ SESSION_CACHE_ALIAS = 'default'
 # Anything else (default) sends directly over SMTP with the settings below.
 EMAIL_DELIVERY = (os.getenv('EMAIL_DELIVERY') or 'smtp').strip().lower()
 FIREBASE_MAIL_COLLECTION = os.getenv('FIREBASE_MAIL_COLLECTION') or 'mail'
+if EMAIL_DELIVERY == 'firebase' and DATA_STORE == 'postgres':
+    # The extension reads Firestore; with PostgreSQL as master nothing would send the mail.
+    raise ValueError('EMAIL_DELIVERY=firebase needs Firestore; use SMTP when DATA_STORE=postgres')
 if EMAIL_DELIVERY == 'firebase':
     EMAIL_BACKEND = 'admin_app.firestore_email_backend.FirestoreEmailBackend'
 elif EMAIL_DELIVERY == 'console' and DEBUG:

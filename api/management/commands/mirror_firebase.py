@@ -20,7 +20,8 @@ from api import firebase, mirror
 
 
 def default_sources(*, auth: bool = True, storage: bool = True) -> dict:
-    sources = {'db': firebase.firestore_db()}
+    # Always the real Firestore (never the PostgreSQL store); none after the cutover.
+    sources = {'db': None if firebase.postgres_is_master() else firebase._firestore_client()}
     if auth:
         sources['auth'] = firebase.auth_module()
     if storage:

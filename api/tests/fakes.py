@@ -249,3 +249,125 @@ class FakeAuth:
 
     def create_custom_token(self, uid):
         return f'token-for-{uid}'.encode()
+
+
+# ─── the same fake on the PostgreSQL document store ──────────────────────────
+class _LiveDoc(dict):
+    """A document from `db.docs`; changing it in place saves it (as with FakeDB)."""
+
+    def __init__(self, view, path, data):
+        super().__init__(data)
+        self._view, self._path = view, path
+
+    def _save(self):
+        self._view[self._path] = dict(self)
+
+    def __setitem__(self, key, value):
+        super().__setitem__(key, value)
+        self._save()
+
+    def __delitem__(self, key):
+        super().__delitem__(key)
+        self._save()
+
+    def update(self, *args, **kwargs):
+        super().update(*args, **kwargs)
+        self._save()
+
+    def pop(self, *args):
+        value = super().pop(*args)
+        self._save()
+        return value
+
+    def setdefault(self, key, default=None):
+        value = super().setdefault(key, default)
+        self._save()
+        return value
+
+
+class _PgDocsView:
+    """`db.docs` for tests: live documents of the PostgreSQL store by path."""
+
+    def __init__(self, client):
+        self._client = client
+
+    def _rows(self):
+        from api.models import FirestoreDocument
+
+        return FirestoreDocument.objects.filter(deleted_at__isnull=True, data__isnull=False)
+
+    def __getitem__(self, path):
+        from api.mirror import decode
+
+        row = self._rows().filter(path=path).first()
+        if row is None:
+            raise KeyError(path)
+        return _LiveDoc(self, path, decode(row.data))
+
+    def get(self, path, default=None):
+        try:
+            return self[path]
+        except KeyError:
+            return default
+
+    def __setitem__(self, path, data):
+        from api.pgstore import _apply
+
+        _apply('set', path, dict(data))
+
+    def __delitem__(self, path):
+        if path not in self:
+            raise KeyError(path)
+        self._client.document(path).delete()
+
+    def pop(self, path, *default):
+        try:
+            value = self[path]
+        except KeyError:
+            if default:
+                return default[0]
+            raise
+        del self[path]
+        return value
+
+    def __contains__(self, path):
+        return self._rows().filter(path=path).exists()
+
+    def keys(self):
+        return list(self._rows().order_by('create_time', 'first_synced_at', 'path').values_list('path', flat=True))
+
+    __iter__ = lambda self: iter(self.keys())
+
+    def __len__(self):
+        return self._rows().count()
+
+    def items(self):
+        return [(k, self[k]) for k in self.keys()]
+
+    def values(self):
+        return [v for _, v in self.items()]
+
+    def clear(self):
+        from api.models import FirestoreDocument
+
+        FirestoreDocument.objects.all().delete()
+
+
+def _pg_fake_db():
+    from api.pgstore import PgClient
+
+    class PgFakeDB(PgClient):
+        def __init__(self):
+            self.docs = _PgDocsView(self)
+            self.fail_writes = False
+
+        def put(self, path, data):
+            self.docs[path] = data
+
+    return PgFakeDB
+
+
+import os as _os  # noqa: E402
+
+if _os.environ.get('SUDOTAG_TEST_PGSTORE') == '1':
+    FakeDB = _pg_fake_db()  # noqa: F811

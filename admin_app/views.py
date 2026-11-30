@@ -116,8 +116,28 @@ load_dotenv()
 # Ensure Firebase is initialized only once (project sudotag-faa80)
 ensure_firebase_app()
     
-# Now you can use Firebase as usual
-db = firestore.client()
+# Document store: Firestore until the cutover, PostgreSQL after it
+# (settings.DATA_STORE). Resolved on every use, never cached at import.
+class _StoreHandle:
+    def __getattr__(self, name):
+        from api.firebase import firestore_db
+
+        return getattr(firestore_db(), name)
+
+
+db = _StoreHandle()
+
+
+def _store_db():
+    from api.firebase import firestore_db
+
+    return firestore_db()
+
+
+def _transactional(fn):
+    from api.firebase import transactional
+
+    return transactional(fn)
 
 # Windshield sticker: 10 cm × 5 cm @ 300 DPI in car.png.
 _STICKER_WIDTH_MM = 100
@@ -1680,7 +1700,7 @@ def manage_users(request):
         messages.error(request, 'Admin access required')
         return redirect('admin_login')
 
-    db = firestore.client()
+    db = _store_db()
     ADMIN_EMAIL = "sudotagonline@gmail.com"
     
     try:
@@ -3259,7 +3279,7 @@ def _activate_id_claim_qr(qr_ref, vehicle_ref, vehicle_data, user_id, user_updat
     """
     user_ref = db.collection('users').document(user_id) if user_updates else None
 
-    @firestore.transactional
+    @_transactional
     def _claim(transaction):
         snap = qr_ref.get(transaction=transaction)
         if not snap.exists or (snap.to_dict() or {}).get('isAssigned'):
@@ -6589,7 +6609,7 @@ def manage_qrs(request):
         messages.error(request, 'Admin access required')
         return redirect('admin_login')
 
-    db = firestore.client()
+    db = _store_db()
     
     try:
         qrs_ref = db.collection('qrcodes')
@@ -6785,7 +6805,7 @@ def delete_qr_code(request, qr_id):
         messages.error(request, 'Admin access required')
         return redirect('admin_login')
 
-    db = firestore.client()
+    db = _store_db()
     try:
         doc_ref = db.collection('qrcodes').document(qr_id)
         snap = doc_ref.get()
@@ -6832,7 +6852,7 @@ def bulk_delete_qr_codes(request):
         )
         qr_ids = qr_ids[:MAX_BULK]
 
-    db = firestore.client()
+    db = _store_db()
     deleted = 0
     skipped_assigned = 0
     not_found = 0
@@ -6896,7 +6916,7 @@ def unassign_qr_code(request, qr_id):
 
     qr_ref = db.collection('qrcodes').document(qr_id)
 
-    @firestore.transactional
+    @_transactional
     def _unassign(transaction):
         snap = qr_ref.get(transaction=transaction)
         if not snap.exists:
@@ -7058,7 +7078,7 @@ def regenerate_qr(request, qr_id):
         messages.error(request, 'Admin access required')
         return redirect('admin_login')
 
-    db = firestore.client()
+    db = _store_db()
     
     try:
         # Get existing QR code data
@@ -7464,7 +7484,7 @@ def assign_qr(request):
         messages.error(request, 'Admin access required')
         return redirect('admin_login')
 
-    db = firestore.client()
+    db = _store_db()
     
     if request.method == 'POST' and request.POST.get('qr_kind') == 'multipurpose':
         from .multipurpose_admin import assign_multipurpose_from_assign_page
@@ -7525,7 +7545,7 @@ def assign_qr(request):
             ist = pytz.timezone('Asia/Kolkata')
             stamp = now().astimezone(ist)
 
-            @firestore.transactional
+            @_transactional
             def _assign(transaction):
                 snap = qr_ref.get(transaction=transaction)
                 if not snap.exists or (snap.to_dict() or {}).get('isAssigned'):
@@ -7676,7 +7696,7 @@ def search_qr_codes(request):
     
     try:
         search_term = request.GET.get('q', '')
-        db = firestore.client()
+        db = _store_db()
         
         qr_query = db.collection('qrcodes')\
             .where(filter=FieldFilter('isAssigned', '==', False))\
@@ -7709,7 +7729,7 @@ def search_users(request):
     
     try:
         search_term = request.GET.get('q', '')
-        db = firestore.client()
+        db = _store_db()
         
         users_ref = db.collection('users').stream()
         
@@ -7759,7 +7779,7 @@ def get_user_vehicles(request, user_id):
         return JsonResponse({'error': 'Unauthorized'}, status=401)
     
     try:
-        db = firestore.client()
+        db = _store_db()
         vehicles_ref = db.collection('vehicles')\
             .where(filter=FieldFilter('ownerId', '==', user_id))\
             .where(filter=FieldFilter('isQrGenerated', '==', False))\
@@ -8128,7 +8148,7 @@ def manage_daily_usage(request):
         messages.error(request, 'Admin access required')
         return redirect('admin_login')
     
-    db = firestore.client()
+    db = _store_db()
     ist = pytz.timezone('Asia/Kolkata')
     
     # Handle update

@@ -257,7 +257,7 @@ def _run_tx(db, fn: Callable):
     """Run fn(transaction) in a Firestore transaction (patched in tests)."""
     transaction = db.transaction()
 
-    @firestore.transactional
+    @_transactional
     def _inner(tx):
         return fn(tx)
 
@@ -1208,3 +1208,10 @@ def hide_public_name(db, uid: str, admin_email: str) -> None:
 
     _run_tx(db, fn)
     _refresh(db, 'refresh_member', uid)
+
+
+def _transactional(fn):
+    """Transaction on either store (api.firebase.transactional)."""
+    from api.firebase import transactional
+
+    return transactional(fn)

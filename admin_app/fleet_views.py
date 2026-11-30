@@ -18,7 +18,9 @@ def _require_admin(request):
 
 
 def _db():
-    return firestore.client()
+    from api.firebase import firestore_db
+
+    return firestore_db()
 
 
 def _filtered_fleets(fleets, status, search):

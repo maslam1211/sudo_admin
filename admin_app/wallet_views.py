@@ -24,7 +24,9 @@ def _require_admin(request):
 
 
 def _db():
-    return firestore.client()
+    from api.firebase import firestore_db
+
+    return firestore_db()
 
 
 def _actor(request):
@@ -257,7 +259,7 @@ def _adjust(uid, points, reason, key, actor):
     audit_ref = db.collection('wallet_audit_logs').document(ledger_id)
     transaction = db.transaction()
 
-    @firestore.transactional
+    @_transactional
     def run(tx):
         user_snap = user_ref.get(transaction=tx)
         ledger_snap = ledger_ref.get(transaction=tx)
@@ -315,7 +317,7 @@ def _reverse(uid, transaction_id, reason, actor):
     audit_ref = db.collection('wallet_audit_logs').document(reversal_id)
     transaction = db.transaction()
 
-    @firestore.transactional
+    @_transactional
     def run(tx):
         original = original_ref.get(transaction=tx)
         reversal = reversal_ref.get(transaction=tx)
@@ -371,7 +373,7 @@ def _fulfil(redemption_id, action, reason, reference, actor):
     redemption_ref = db.collection('reward_redemptions').document(redemption_id)
     transaction = db.transaction()
 
-    @firestore.transactional
+    @_transactional
     def run(tx):
         snap = redemption_ref.get(transaction=tx)
         if not snap.exists:
@@ -501,7 +503,7 @@ def _manual_redeem(uid, reward_id, reference, actor):
     ledger_ref = user_ref.collection('reward_transactions').document(ledger_id)
     transaction = db.transaction()
 
-    @firestore.transactional
+    @_transactional
     def run(tx):
         user_snap = user_ref.get(transaction=tx)
         reward_snap = reward_ref.get(transaction=tx)
@@ -643,3 +645,10 @@ def manage_rewards(request):
             ])
         return response
     return render(request, 'manage_rewards.html', _page(request))
+
+
+def _transactional(fn):
+    """Transaction on either store (api.firebase.transactional)."""
+    from api.firebase import transactional
+
+    return transactional(fn)

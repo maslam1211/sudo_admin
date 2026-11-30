@@ -114,17 +114,19 @@ class AdminReadTests(TestCase):
         self.assertFalse(svc.is_active_code('SUDO9999'))
 
     def test_withdrawal_decision_reaches_postgres_at_once(self):
-        svc.decide_withdrawal('w1', 'paid', 'admin@sudotag.com', utr='UTR987654')
+        with mock.patch('admin_app.partner_service._engine'):   # money moves in partners.engine tests
+            svc.decide_withdrawal('w1', 'paid', 'admin@sudotag.com', utr='UTR987654')
         self.assertEqual(self.db.docs['partnerWithdrawals/w1']['status'], 'paid')
         self.assertEqual(PartnerWithdrawal.objects.get(id='w1').status, 'paid')
         self.assertEqual(svc.list_withdrawals(), [])
-        # The admin records the decision only; the Cloud Function moves the money.
+        # The admin service records the decision; partners.engine moves the money.
         self.assertEqual(self.db.docs['partners/p1']['wallet'], WALLET)
 
     def test_partner_decision_and_reversal_refresh_the_copy(self):
         svc.decide_partner('p2', 'approve', 'admin@sudotag.com')
         self.assertEqual(Partner.objects.get(uid='p2').status, 'approved')
-        svc.request_commission_reversal('o2', 'duplicate order', 'admin@sudotag.com')
+        with mock.patch('admin_app.partner_service._engine'):   # the engine then books it
+            svc.request_commission_reversal('o2', 'duplicate order', 'admin@sudotag.com')
         self.assertEqual(PartnerCommission.objects.get(id='o2').document['adminAction'], 'reverse')
 
     def test_settings_save_refreshes_copy(self):

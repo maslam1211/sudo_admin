@@ -61,7 +61,6 @@ def count_unseen_notifications(db: firestore.Client, user_id: str) -> int:
     if not uid:
         return 0
     try:
-        from google.cloud.firestore_v1.aggregation import AggregationQuery
         from google.cloud.firestore_v1.base_query import FieldFilter
 
         q = (
@@ -69,7 +68,7 @@ def count_unseen_notifications(db: firestore.Client, user_id: str) -> int:
             .where(filter=FieldFilter('userId', '==', uid))
             .where(filter=FieldFilter('seen', '==', False))
         )
-        agg_result = AggregationQuery(q).count().get()
+        agg_result = q.count().get()
         if agg_result and agg_result[0]:
             return int(agg_result[0][0].value)
     except Exception as exc:

@@ -11,20 +11,63 @@ from functools import lru_cache
 from admin_app.firebase_init import ensure_firebase_app
 
 
-@lru_cache(maxsize=1)
+def postgres_is_master() -> bool:
+    from django.conf import settings
+
+    return getattr(settings, 'DATA_STORE', 'firestore') == 'postgres'
+
+
 def firestore_db():
+    """The document database every module uses.
+
+    Firestore until the cutover; after it (DATA_STORE=postgres) the
+    Firestore-compatible PostgreSQL store, so callers do not change."""
+    if postgres_is_master():
+        return _pg_client()
+    return _firestore_client()
+
+
+@lru_cache(maxsize=1)
+def _pg_client():
+    from .pgstore import PgClient
+
+    return PgClient()
+
+
+@lru_cache(maxsize=1)
+def _firestore_client():
     from firebase_admin import firestore
 
     ensure_firebase_app()
     return firestore.client()
 
 
-def run_transaction(db, fn):
-    """Run fn(tx) in a Firestore transaction (retried on contention).
-    Inside fn read with `ref.get(transaction=tx)`, write with tx.set/tx.update."""
-    from google.cloud import firestore as gcf
+def transactional(fn):
+    """Use instead of @firestore.transactional: works on both stores.
 
-    return gcf.transactional(fn)(db.transaction())
+        @transactional
+        def run(tx, ...): ...
+        run(db.transaction(), ...)
+    """
+    from functools import wraps
+
+    @wraps(fn)
+    def wrapper(tx, *args, **kwargs):
+        from .pgstore import PgTransaction, run_in_transaction
+
+        if isinstance(tx, PgTransaction):
+            return run_in_transaction(tx, fn, *args, **kwargs)
+        from google.cloud import firestore as gcf
+
+        return gcf.transactional(fn)(tx, *args, **kwargs)
+
+    return wrapper
+
+
+def run_transaction(db, fn):
+    """Run fn(tx) in a transaction (Firestore: retried on contention).
+    Inside fn read with `ref.get(transaction=tx)`, write with tx.set/tx.update."""
+    return transactional(fn)(db.transaction())
 
 
 def verify_id_token(token: str) -> dict:

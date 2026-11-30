@@ -143,7 +143,7 @@ class _FakeDBMixin:
         for target, value in (
             ('admin_app.views.db', self.fake),
             ('admin_app.views.firestore.client', lambda: self.fake),
-            ('admin_app.views.firestore.transactional', _passthrough_transactional),
+            ('admin_app.views._transactional', _passthrough_transactional),
         ):
             p = patch(target, value)
             p.start()
