@@ -4851,10 +4851,10 @@
 
         <div class="emergency-gate-verify">
           <label for="vehiclePlateLast4Input">Confirm you&rsquo;re at the vehicle</label>
-          <p class="eg-hint" id="vehiclePlateLast4Hint">Type the last 4 digits on its number plate.</p>
+          <p class="eg-hint" id="vehiclePlateLast4Hint">Type the last {% if vehicle_registration_last4|length == 1 %}digit{% else %}{{ vehicle_registration_last4|length }} digits{% endif %} on its number plate.</p>
           <div class="eg-plate">
             <span class="eg-plate-ind" aria-hidden="true">IND</span>
-            <input type="text" id="vehiclePlateLast4Input" name="vehicle_plate_last4" inputmode="numeric" autocomplete="off" maxlength="4" autocapitalize="off" spellcheck="false" placeholder="0000" pattern="[0-9]*" aria-describedby="vehiclePlateLast4Hint vehiclePlateLast4Error">
+            <input type="text" id="vehiclePlateLast4Input" name="vehicle_plate_last4" inputmode="numeric" autocomplete="off" maxlength="4" autocapitalize="off" spellcheck="false" placeholder="{% if vehicle_registration_last4|length == 1 %}0{% elif vehicle_registration_last4|length == 2 %}00{% elif vehicle_registration_last4|length == 3 %}000{% else %}0000{% endif %}" pattern="[0-9]*" aria-describedby="vehiclePlateLast4Hint vehiclePlateLast4Error">
           </div>
           <p class="emergency-gate-error" id="vehiclePlateLast4Error" role="alert"></p>
         </div>
@@ -5219,7 +5219,7 @@
 
         <p class="notify-dock-hint" id="notifyDockReasonHint" hidden>Select a channel below.</p>
         <div id="callFlowEmergencyPlateWrap" class="notify-dock-field notify-dock-plate" hidden style="display: none;">
-          <label class="notify-field-label" for="callFlowPlateInput">Last 4 digits of plate</label>
+          <label class="notify-field-label" for="callFlowPlateInput">Digits at the end of the plate</label>
           <input type="text" class="notify-field-input call-flow-plate-input" id="callFlowPlateInput"
             inputmode="numeric" maxlength="4" autocomplete="off" autocapitalize="off" spellcheck="false"
             placeholder="e.g. 6001" pattern="[0-9]*" aria-describedby="callFlowPlateError">
@@ -5547,7 +5547,17 @@
       document.body && document.body.getAttribute('data-notify-terminal') === '1';
     const ownerDestinationDigits = "{{ owner_phone_digits|default:'' }}";
     const callRouteDidRaw = "{{ call_route_did|default:'' }}";
+    // The plate's own number: last run of digits, 1–4 long (KL07CD123 -> "123"). Mirrors registration_plate_tail_digits.
     const vehiclePlateLast4Expected = "{{ vehicle_registration_last4|default:''|escapejs }}";
+    function hasPlateTailToVerify() {
+      return /^\d{1,4}$/.test(vehiclePlateLast4Expected);
+    }
+    /** Mirrors plate_tail_matches: digits only, leading zeros ignored ("0012" == "12"). */
+    function plateTailMatches(entered) {
+      var e = String(entered || '').replace(/\D/g, '');
+      if (!e || !hasPlateTailToVerify()) return false;
+      return (e.replace(/^0+/, '') || '0') === (vehiclePlateLast4Expected.replace(/^0+/, '') || '0');
+    }
     const hasActiveFamilyAssignment =
       ("{{ has_active_family_assignment|yesno:'yes,no' }}" === "yes");
     const ownerContactDisplayName =
@@ -7059,10 +7069,7 @@
     function isEmergencyPlateGateSatisfied() {
       return !!(
         emergencyContactConfirmed &&
-        vehiclePlateLast4VerifiedValue.length === 4 &&
-        vehiclePlateLast4Expected &&
-        vehiclePlateLast4Expected.length === 4 &&
-        vehiclePlateLast4VerifiedValue === vehiclePlateLast4Expected
+        plateTailMatches(vehiclePlateLast4VerifiedValue)
       );
     }
 
@@ -8554,9 +8561,9 @@
           showToast('Emergency contact isn’t available for this vehicle.', 'error');
           return;
         }
-        if (!vehiclePlateLast4Expected || vehiclePlateLast4Expected.length !== 4) {
+        if (!hasPlateTailToVerify()) {
           showToast(
-            'This vehicle\'s registration does not include four digits — emergency contact cannot be verified.',
+            'This vehicle\'s registration has no number to check — emergency contact cannot be verified.',
             'error'
           );
           return;
@@ -8564,10 +8571,7 @@
         contactMode = 'emergency';
         closeContactModeModal();
         syncContactModeUi();
-        var needGate =
-          vehiclePlateLast4Expected &&
-          vehiclePlateLast4Expected.length === 4 &&
-          !emergencyContactConfirmed;
+        var needGate = hasPlateTailToVerify() && !emergencyContactConfirmed;
         if (needGate) {
           openEmergencyGateModal(function () {
             startEmergencyContactCallFlow();
@@ -8594,7 +8598,7 @@
           var errEl = document.getElementById('vehiclePlateLast4Error');
           var inp = document.getElementById('vehiclePlateLast4Input');
           var got = inp ? String(inp.value || '').replace(/\D/g, '') : '';
-          if (!vehiclePlateLast4Expected || vehiclePlateLast4Expected.length !== 4) {
+          if (!hasPlateTailToVerify()) {
             emergencyContactConfirmed = true;
             vehiclePlateLast4VerifiedValue = '';
             closeEmergencyGateModal();
@@ -8603,10 +8607,10 @@
             if (typeof cbSkip === 'function') cbSkip();
             return;
           }
-          if (got.length !== 4 || got !== vehiclePlateLast4Expected) {
+          if (!plateTailMatches(got)) {
             if (errEl) {
               errEl.textContent =
-                'Enter the last 4 numeric digits of this registration (must match the plate above).';
+                'That doesn\u2019t match. Type the digits at the end of the number plate.';
             }
             return;
           }
@@ -8989,21 +8993,18 @@
       var raw = input.value.trim();
       var enteredDigits = String(raw || '').replace(/\D/g, '');
       if (!enteredDigits) {
-        if (errEl) errEl.textContent = 'Enter the last 4 numeric digits of the registration number.';
+        if (errEl) errEl.textContent = 'Enter the digits at the end of the number plate.';
         return false;
       }
 
-      var expectedTail = String(vehiclePlateLast4Expected || '').replace(/\D/g, '');
-      if (!expectedTail || expectedTail.length !== 4) {
+      if (!hasPlateTailToVerify()) {
         if (errEl) errEl.textContent = 'Vehicle registration is not available for this QR code.';
         return false;
       }
-      var enteredTail =
-        enteredDigits.length >= 4 ? enteredDigits.slice(-4) : enteredDigits;
-      if (enteredTail !== expectedTail) {
+      if (!plateTailMatches(enteredDigits)) {
         if (errEl)
           errEl.textContent =
-            'Does not match this vehicle. Enter the same last 4 digits as on the plate.';
+            'Does not match this vehicle. Type the digits at the end of the number plate.';
         return false;
       }
 
@@ -10494,10 +10495,9 @@
       }
 
       if (getEffectiveContactTarget() === 'emergency') {
-        var needLast4 = vehiclePlateLast4Expected && vehiclePlateLast4Expected.length === 4;
-        if (needLast4 && vehiclePlateLast4VerifiedValue.length !== 4) {
+        if (hasPlateTailToVerify() && !plateTailMatches(vehiclePlateLast4VerifiedValue)) {
           showToast(
-            'Enter the last 4 numeric digits of this vehicle\'s registration, then try again.',
+            'Enter the digits at the end of this vehicle\'s number plate, then try again.',
             'error'
           );
           openEmergencyGateModal(function () {
@@ -10669,7 +10669,7 @@
                 break;
               case 'emergency_verify_failed':
                 suggestion =
-                  'Check the registration number at the top — enter the last 4 numeric digits only, in the same order as on the plate. If you are not at this vehicle, use Contact vehicle owner instead.';
+                  'Check the number plate — type only the digits at the end, in the same order. If you are not at this vehicle, use Contact vehicle owner instead.';
                 break;
               case 'emergency_vehicle_unavailable':
                 suggestion = 'This QR\'s vehicle record has no usable registration for verification. Use Contact vehicle owner or another channel.';

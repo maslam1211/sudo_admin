@@ -3,6 +3,7 @@ import datetime
 import uuid, os
 import json
 import math
+import re
 import requests
 import smtplib
 import hmac
@@ -4942,10 +4943,10 @@ def send_notification(request, qr_id):
                             },
                             status=400,
                         )
-                    expected_plate_tail = registration_last_four_digits(
+                    expected_plate_tail = registration_plate_tail_digits(
                         vehicle_data.get('registrationNumber', '')
                     )
-                    if len(expected_plate_tail) != 4:
+                    if not expected_plate_tail:
                         return JsonResponse(
                             {
                                 'status': 'error',
@@ -4960,16 +4961,13 @@ def send_notification(request, qr_id):
                     raw_prov = data.get('vehicle_registration_last4')
                     if raw_prov in (None, ''):
                         raw_prov = data.get('emergency_last_four')
-                    prov = ''.join(c for c in str(raw_prov or '') if c.isdigit())
-                    prov = prov[-4:] if len(prov) >= 4 else prov
-                    if len(prov) != 4 or prov != expected_plate_tail:
+                    if not plate_tail_matches(raw_prov, expected_plate_tail):
                         return JsonResponse(
                             {
                                 'status': 'error',
                                 'message': (
-                                    'Verification failed. Enter the last four numeric digits '
-                                    'from this vehicle\'s registration (same as shown on '
-                                    'the plate).'
+                                    'Verification failed. Enter the digits at the end of '
+                                    'this vehicle\'s number plate.'
                                 ),
                                 'error_type': 'emergency_verify_failed',
                             },
@@ -5163,7 +5161,7 @@ def send_notification(request, qr_id):
         emerg_path_on = _scanner_eff['emergency']
         push_on = _scanner_eff['push']
         emergency_voice_on = _scanner_eff['emergency_voice']
-        vehicle_registration_last4 = registration_last_four_digits(
+        vehicle_registration_last4 = registration_plate_tail_digits(
             vehicle_data.get('registrationNumber', '')
         )
         has_emergency_digits = bool(emergency_digits_for_call)
@@ -9176,15 +9174,23 @@ def normalize_vehicle_registration(raw):
     return ''.join(c for c in str(raw).upper().strip() if c.isalnum())
 
 
-def registration_last_four_digits(registration_raw):
+def registration_plate_tail_digits(registration_raw):
     """
-    Emergency plate check: compare only the last four *digits* in the registration.
-
-    Letters on the plate are ignored for this PIN (user enters numeric digits only).
+    Emergency plate check: the vehicle's own number, i.e. the last run of digits
+    in the registration, at most four (KL07CD123 -> '123', KL07CD1 -> '1',
+    22BH1234AA -> '1234'). '' when the registration has no digits.
     """
     reg_norm = normalize_vehicle_registration(registration_raw)
-    digs = ''.join(c for c in reg_norm if c.isdigit())
-    return digs[-4:] if len(digs) >= 4 else ''
+    runs = re.findall(r'\d+', reg_norm)
+    return runs[-1][-4:] if runs else ''
+
+
+def plate_tail_matches(entered, expected_tail):
+    """Digits only; leading zeros ignored so '0012' and '12' both match '12'."""
+    entered_digits = ''.join(c for c in str(entered or '') if c.isdigit())
+    if not entered_digits or not expected_tail:
+        return False
+    return (entered_digits.lstrip('0') or '0') == (expected_tail.lstrip('0') or '0')
 
 
 def normalize_phone_number(phone_number):

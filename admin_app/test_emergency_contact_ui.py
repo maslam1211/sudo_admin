@@ -6,7 +6,11 @@ from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, override_settings
 
 from admin_app.owner_live_status import live_status_json_payload, parse_owner_live_status
-from admin_app.views import _notify_vehicle_context
+from admin_app.views import (
+    _notify_vehicle_context,
+    plate_tail_matches,
+    registration_plate_tail_digits,
+)
 
 VOID_TAGS = {
     'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
@@ -225,3 +229,78 @@ class EmergencyContactUiTests(SimpleTestCase):
         tree = _parse(html)
         self.assertIsNone(_by_id(tree, 'emergencyGateModal'))
         self.assertIsNone(_by_id(tree, 'chooseEmergencyContactBtn'))
+
+
+class PlateTailDigitsTests(SimpleTestCase):
+    def test_tail_is_last_digit_run_up_to_four(self):
+        cases = {
+            'KL07CD6001': '6001',
+            'KL07CD123': '123',
+            'KL 07 CD 12': '12',
+            'kl-07-cd-1': '1',
+            '22BH1234AA': '1234',
+            'DL3CAB12345': '2345',
+            'KL07CD0012': '0012',
+            'TEMP': '',
+            '': '',
+            None: '',
+        }
+        for registration, expected in cases.items():
+            with self.subTest(registration=registration):
+                self.assertEqual(registration_plate_tail_digits(registration), expected)
+
+    def test_short_plates_match_their_own_number(self):
+        self.assertTrue(plate_tail_matches('123', '123'))
+        self.assertTrue(plate_tail_matches('12', '12'))
+        self.assertTrue(plate_tail_matches('1', '1'))
+
+    def test_district_digits_are_not_part_of_the_check(self):
+        # Old rule asked for "7123" on KL07CD123.
+        self.assertFalse(plate_tail_matches('7123', registration_plate_tail_digits('KL07CD123')))
+
+    def test_leading_zeros_ignored_either_way(self):
+        self.assertTrue(plate_tail_matches('0012', '12'))
+        self.assertTrue(plate_tail_matches('12', '0012'))
+        self.assertTrue(plate_tail_matches('0001', '1'))
+
+    def test_wrong_or_empty_input_fails(self):
+        self.assertFalse(plate_tail_matches('124', '123'))
+        self.assertFalse(plate_tail_matches('', '123'))
+        self.assertFalse(plate_tail_matches(None, '123'))
+        self.assertFalse(plate_tail_matches('123', ''))
+
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class PlateHintTests(SimpleTestCase):
+    def render_tail(self, tail):
+        request = RequestFactory().get('/send-notification-final/TESTQR/')
+        request.session = {}
+        html = render_to_string(
+            'send_notification.html',
+            _context(vehicle_registration_last4=tail),
+            request=request,
+        )
+        tree = _parse(html)
+        hint = ' '.join(_by_id(tree, 'vehiclePlateLast4Hint').all_text())
+        placeholder = _by_id(tree, 'vehiclePlateLast4Input').attrs.get('placeholder')
+        return html, hint, placeholder
+
+    def test_hint_and_placeholder_follow_plate_length(self):
+        cases = {
+            '6001': ('Type the last 4 digits on its number plate.', '0000'),
+            '123': ('Type the last 3 digits on its number plate.', '000'),
+            '12': ('Type the last 2 digits on its number plate.', '00'),
+            '1': ('Type the last digit on its number plate.', '0'),
+        }
+        for tail, (hint_text, ph) in cases.items():
+            with self.subTest(tail=tail):
+                html, hint, placeholder = self.render_tail(tail)
+                self.assertEqual(hint, hint_text)
+                self.assertEqual(placeholder, ph)
+                self.assertIn(f'const vehiclePlateLast4Expected = "{tail}";', html)
+
+    def test_script_has_no_fixed_four_digit_rule(self):
+        html, _, _ = self.render_tail('123')
+        self.assertNotIn('vehiclePlateLast4Expected.length === 4', html)
+        self.assertNotIn('vehiclePlateLast4Expected.length !== 4', html)
+        self.assertIn('function plateTailMatches(entered)', html)
