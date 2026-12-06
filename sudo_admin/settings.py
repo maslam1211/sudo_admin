@@ -188,10 +188,12 @@ INSTALLED_APPS = [
     'activity',
     'social',
     'files',
+    'usage',
 ]
 
 MIDDLEWARE = [
     'api.observability.RequestIdMiddleware',  # first: id on every log line + response
+    'usage.record.UsageMiddleware',  # counts /api/v1 requests per feature (route template + status only)
     'corsheaders.middleware.CorsMiddleware',  # Add this if using CORS
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',

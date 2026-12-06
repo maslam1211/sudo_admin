@@ -154,6 +154,13 @@ def _mirror_hours() -> float:
     return float(getattr(settings, 'MIRROR_INTERVAL_HOURS', 24) or 0)
 
 
+def _prune_usage():
+    """Usage tracking rows older than 400 days."""
+    from usage import record
+
+    return record.prune()
+
+
 def _sync_files():
     """Copy files that old builds and the admin panel still put on Cloudinary / Storage."""
     from files import migrate
@@ -214,6 +221,7 @@ JOBS: list[Job] = [
     Job('sync_social', timedelta(minutes=10), lambda: _sync_social(False), lease=timedelta(minutes=10)),
     Job('sync_social_full', timedelta(days=1), lambda: _sync_social(True), lease=timedelta(hours=1)),
     Job('sync_files', timedelta(hours=6), _sync_files, lease=timedelta(hours=2)),
+    Job('prune_usage', timedelta(days=1), _prune_usage),
     Job('partner_release', timedelta(minutes=60), _partner_release, lease=timedelta(minutes=30)),
     Job('partner_sweep', timedelta(minutes=5), _partner_sweep, lease=timedelta(minutes=10)),
     Job('civic_evidence_cleanup', timedelta(days=1), _civic_evidence_cleanup, lease=timedelta(hours=1)),

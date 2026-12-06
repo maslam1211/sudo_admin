@@ -19,6 +19,7 @@ from . import promotion_notification_views
 from . import civic_sense_views
 from . import civic_admin_views
 from . import qr_design_views
+from usage import views as usage_views
 from .multipurpose_admin import (
     assign_multipurpose_qr,
     delete_multipurpose_qr,
@@ -43,6 +44,7 @@ urlpatterns = [
     path('register-admin/', views.register_admin, name='register_admin'),
     path('dashboard/', views.dashboard, name='dashboard'),
     path('analytics/', analytics_views.analytics_page, name='analytics'),
+    path('usage/', usage_views.usage_page, name='usage_analytics'),
     path('login/2fa/', admin_auth_views.admin_login_2fa, name='admin_login_2fa'),
     path('security/setup/', admin_auth_views.admin_security_setup, name='admin_security_setup'),
     path('security/', admin_auth_views.admin_account_security, name='admin_account_security'),

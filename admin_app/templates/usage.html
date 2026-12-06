@@ -1,0 +1,281 @@
+{% extends 'base.html' %}
+{% load admin_assets %}
+{% load static humanize %}
+{% block title %}Usage - SudoTag Admin{% endblock %}
+{% block page_title %}Usage{% endblock %}
+
+{% block content %}
+<div class="st-page-head">
+  <div>
+    <div class="st-eyebrow">Usage</div>
+    <h2>How customers use SudoTag</h2>
+    <p>
+      {% if range_key == 'all' %}All time{% else %}Last {{ s.range_days }} days{% endif %}, grouped by {{ s.unit }}.
+      {% if data_as_of %}Data copied {{ data_as_of|naturaltime }}.{% endif %}
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <nav class="st-seg" aria-label="Date range">
+      {% for key, label in ranges %}
+      <a href="?range={{ key }}" class="{% if key == range_key %}active{% endif %}" {% if key == range_key %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <a href="?range={{ range_key }}&refresh=1" class="btn btn-sm btn-outline-secondary"><i class="fas fa-sync-alt me-1"></i>Refresh</a>
+  </div>
+</div>
+
+{% if error %}<div class="alert alert-warning"><i class="fas fa-exclamation-triangle me-2"></i>{{ error }}</div>{% endif %}
+
+<div class="an-kpis">
+  {% for k in s.kpis %}
+  <div class="an-kpi">
+    <span class="an-kpi-label"><i class="fas {{ k.icon }}"></i>{{ k.label }}</span>
+    <span class="an-kpi-value">{{ k.value|intcomma }}</span>
+    {% if k.delta is not None %}
+      <span class="an-delta {% if k.delta > 0 %}is-up{% elif k.delta < 0 %}is-down{% else %}is-flat{% endif %}">
+        <b>{% if k.delta > 0 %}▲ {{ k.delta }}%{% elif k.delta < 0 %}▼ {{ k.delta|stringformat:"d"|slice:"1:" }}%{% else %}No change{% endif %}</b>
+        <span title="Compared with the {{ s.range_days }} days before">vs before</span>
+      </span>
+    {% else %}<span class="an-delta">{% if range_key == 'all' %}All time{% else %}No earlier data{% endif %}</span>{% endif %}
+    <svg class="an-spark" data-spark="{{ forloop.counter0 }}" aria-hidden="true"></svg>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="an-tabs" role="tablist" aria-label="Usage sections">
+  <button type="button" role="tab" id="utab-activity" aria-controls="upanel-activity" aria-selected="true">Activity</button>
+  <button type="button" role="tab" id="utab-features" aria-controls="upanel-features" aria-selected="false" tabindex="-1">Features</button>
+  <button type="button" role="tab" id="utab-contact" aria-controls="upanel-contact" aria-selected="false" tabindex="-1">Scans &amp; calls</button>
+  <button type="button" role="tab" id="utab-app" aria-controls="upanel-app" aria-selected="false" tabindex="-1">App &amp; API</button>
+  <button type="button" role="tab" id="utab-more" aria-controls="upanel-more" aria-selected="false" tabindex="-1">Everything else</button>
+</div>
+
+<!-- Activity -->
+<div class="an-panel" role="tabpanel" id="upanel-activity" aria-labelledby="utab-activity">
+<div class="an-grid">
+  <section class="an-card an-hero">
+    <div class="an-card-head">
+      <div><h3>Activity</h3><p>Per {{ s.unit }}. Pick what to show.</p></div>
+      <div class="an-switch" id="activity-switch" role="group" aria-label="Metric"></div>
+    </div>
+    <div class="an-sum" id="activity-summary"></div>
+    <div class="an-chart"><canvas id="activity-chart" role="img" aria-label="Bar chart of activity over time"></canvas></div>
+  </section>
+</div>
+<div class="an-grid cols-2">
+  <section class="an-card">
+    <div class="an-card-head"><div><h3>Active customers</h3><p>Opened the app recently, out of {{ s.active.total|intcomma }} (from last seen).</p></div></div>
+    <div class="an-bars">
+      <div class="an-bar"><span class="an-bar-label">Last 24 hours</span><span class="an-bar-track"><span class="an-bar-fill d-block" style="width: {% widthratio s.active.day s.active.total 100 %}%"></span></span><span class="an-bar-value">{{ s.active.day }}</span></div>
+      <div class="an-bar"><span class="an-bar-label">Last 7 days</span><span class="an-bar-track"><span class="an-bar-fill d-block" style="width: {% widthratio s.active.week s.active.total 100 %}%"></span></span><span class="an-bar-value">{{ s.active.week }}</span></div>
+      <div class="an-bar"><span class="an-bar-label">Last 30 days</span><span class="an-bar-track"><span class="an-bar-fill d-block" style="width: {% widthratio s.active.month s.active.total 100 %}%"></span></span><span class="an-bar-value">{{ s.active.month }}</span></div>
+    </div>
+  </section>
+  <section class="an-card">
+    <div class="an-card-head"><div><h3>Daily active users</h3><p>{% if t.tracking %}Signed-in customers using the app each day, counted since {{ t.since|date:"j M Y" }}.{% else %}Starts counting when the app uses the SudoTag API.{% endif %}</p></div></div>
+    {% if t.tracking %}
+      <div class="an-mini-kpis d-flex gap-4 mb-2">
+        <div><b>{{ t.today }}</b><div class="text-muted small">today</div></div>
+        <div><b>{{ t.wau }}</b><div class="text-muted small">7 days</div></div>
+        <div><b>{{ t.mau }}</b><div class="text-muted small">30 days</div></div>
+        <div><b>{{ t.stickiness }}%</b><div class="text-muted small">today / 30 days</div></div>
+      </div>
+      <div class="an-chart is-sm"><canvas id="dau-chart" role="img" aria-label="Line chart of daily active users"></canvas></div>
+    {% else %}<div class="an-empty">No tracked requests yet.</div>{% endif %}
+  </section>
+</div>
+</div>
+
+<!-- Features -->
+<div class="an-panel" role="tabpanel" id="upanel-features" aria-labelledby="utab-features" hidden>
+<div class="an-grid">
+  <section class="an-card">
+    <div class="an-card-head"><div><h3>Feature adoption</h3><p>Customers who have used each feature at least once, out of {{ s.total_users|intcomma }}. "In range" = used it in the chosen period.</p></div></div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Feature</th><th class="text-end">Customers</th><th style="width: 35%">Share</th><th class="text-end">In range</th></tr></thead>
+        <tbody>
+        {% for a in s.adoption %}
+          <tr><td>{{ a.label }}</td><td class="text-end">{{ a.users|intcomma }}</td>
+            <td><span class="an-bar-track d-block"><span class="an-bar-fill d-block" style="width: {{ a.pct }}%"></span></span><small class="text-muted">{{ a.pct }}%</small></td>
+            <td class="text-end">{{ a.in_range|intcomma }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="an-card">
+    <div class="an-card-head"><div><h3>Features used through the app</h3><p>{% if t.tracking %}Requests, customers, failures and speed per feature in this period.{% else %}Fills in once the app talks to the SudoTag API.{% endif %}</p></div></div>
+    {% if t.tracking and t.features %}
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Feature</th><th class="text-end">Requests</th><th class="text-end">Customers</th><th class="text-end" title="Server errors">Failed</th><th class="text-end" title="Refused: bad input, not allowed, limits">Refused</th><th class="text-end">Avg time</th></tr></thead>
+        <tbody>
+        {% for f in t.features %}
+          <tr><td>{{ f.label }}</td><td class="text-end">{{ f.requests|intcomma }}</td><td class="text-end">{{ f.users|intcomma }}</td>
+            <td class="text-end {% if f.errors_pct >= 1 %}text-danger fw-semibold{% endif %}">{{ f.errors_pct }}%</td>
+            <td class="text-end">{{ f.refused_pct }}%</td><td class="text-end">{{ f.avg_ms }} ms</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<div class="an-empty">No tracked requests in this period.</div>{% endif %}
+  </section>
+  {% if t.retention %}
+  <section class="an-card">
+    <div class="an-card-head"><div><h3>Weekly retention</h3><p>Of the customers who joined each week, the share who used the app in each week after.</p></div></div>
+    <div class="table-responsive">
+      <table class="table table-sm mb-0 text-center">
+        <thead><tr><th class="text-start">Joined</th><th>People</th>{% for c in t.retention.0.cells %}<th>Week {{ forloop.counter0 }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for r in t.retention %}
+          <tr><td class="text-start">{{ r.week }}</td><td>{{ r.size }}</td>{% for c in r.cells %}<td style="background: rgba(255,122,26,{{ c.alpha }})">{{ c.pct }}%</td>{% endfor %}</tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+</div>
+</div>
+
+<!-- Scans & calls -->
+<div class="an-panel" role="tabpanel" id="upanel-contact" aria-labelledby="utab-contact" hidden>
+<div class="an-grid cols-2">
+  <section class="an-card">
+    <div class="an-card-head"><div><h3>QR scans</h3><p>{{ s.scans.total|intcomma }} scans on {{ s.scans.vehicles }} vehicles · owners acknowledged {{ s.scans.ack_pct }}%.</p></div></div>
+    <div class="an-sub" style="margin-top: 0;">Why people scanned</div>
+    {% include 'partials/an_bars.html' with items=s.scans.issues empty='No scans yet.' %}
+    <div class="an-sub">Outcome</div>
+    {% include 'partials/an_bars.html' with items=s.scans.resolution empty='No scans yet.' color='var(--viz-2)' %}
+  </section>
+  <section class="an-card">
+    <div class="an-card-head"><div><h3>Calls</h3><p>{{ s.calls.total|intcomma }} calls · {{ s.calls.answered_pct }}% answered · {{ s.calls.minutes|intcomma }} min talked{% if s.calls.avg_seconds %} · {{ s.calls.avg_seconds }} s average{% endif %}.</p></div></div>
+    <div class="an-sub" style="margin-top: 0;">Type</div>
+    {% include 'partials/an_bars.html' with items=s.calls.types empty='No calls yet.' %}
+    <div class="an-sub">Status</div>
+    {% include 'partials/an_bars.html' with items=s.calls.status empty='No calls yet.' color='var(--viz-2)' %}
+  </section>
+  <section class="an-card">
+    <div class="an-card-head"><div><h3>Notifications</h3><p>{{ s.notifications.total|intcomma }} in inboxes · {{ s.notifications.seen_pct }}% seen.</p></div></div>
+    {% include 'partials/an_bars.html' with items=s.notifications.types empty='No notifications yet.' %}
+  </section>
+  <section class="an-card">
+    <div class="an-card-head"><div><h3>How owners can be reached</h3><p>Contact settings owners chose.</p></div></div>
+    {% include 'partials/an_bars.html' with items=s.settings empty='No settings yet.' color='var(--viz-3)' %}
+  </section>
+</div>
+</div>
+
+<!-- App & API -->
+<div class="an-panel" role="tabpanel" id="upanel-app" aria-labelledby="utab-app" hidden>
+<div class="an-grid cols-2">
+  <section class="an-card">
+    <div class="an-card-head"><div><h3>Platforms</h3><p>{% if s.apps.latest_build %}{{ s.apps.on_latest }} of {{ s.apps.with_build }} on the latest build ({{ s.apps.latest_build }}) · {% endif %}{{ s.apps.updates }} updates in this period.</p></div></div>
+    {% include 'partials/an_bars.html' with items=s.apps.platforms empty='No data yet.' %}
+    <div class="an-sub">App versions</div>
+    {% include 'partials/an_bars.html' with items=s.apps.versions empty='No data yet.' color='var(--viz-2)' %}
+  </section>
+  <section class="an-card">
+    <div class="an-card-head"><div><h3>Busiest hours</h3><p>{% if t.tracking %}{{ t.requests|intcomma }} app requests in this period, by hour (IST).{% else %}Fills in once the app talks to the SudoTag API.{% endif %}</p></div></div>
+    {% if t.tracking %}<div class="an-chart is-sm"><canvas id="hour-chart" role="img" aria-label="Bar chart of requests by hour of day"></canvas></div>{% else %}<div class="an-empty">No tracked requests yet.</div>{% endif %}
+  </section>
+  <section class="an-card">
+    <div class="an-card-head"><div><h3>Slowest endpoints</h3><p>Average time, endpoints with 3+ requests.</p></div></div>
+    {% if t.slowest %}
+    <table class="table table-sm mb-0"><tbody>
+      {% for r in t.slowest %}<tr><td><code>{{ r.method }} {{ r.route }}</code></td><td class="text-end">{{ r.avg_ms }} ms</td><td class="text-end text-muted">{{ r.req }}×</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<div class="an-empty">Nothing to show yet.</div>{% endif %}
+  </section>
+  <section class="an-card">
+    <div class="an-card-head"><div><h3>Server errors</h3><p>Endpoints that failed in this period.</p></div></div>
+    {% if t.failing %}
+    <table class="table table-sm mb-0"><tbody>
+      {% for r in t.failing %}<tr><td><code>{{ r.method }} {{ r.route }}</code></td><td class="text-end text-danger">{{ r.c5 }} failed</td><td class="text-end text-muted">of {{ r.req }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<div class="an-empty">{% if t.tracking %}No server errors. 🎉{% else %}Nothing to show yet.{% endif %}</div>{% endif %}
+  </section>
+</div>
+</div>
+
+<!-- Everything else -->
+<div class="an-panel" role="tabpanel" id="upanel-more" aria-labelledby="utab-more" hidden>
+<div class="an-grid cols-3">
+  {% for block in s.other %}
+  <section class="an-card">
+    <div class="an-card-head"><div><h3><i class="fas {{ block.icon }} me-2 text-muted"></i>{{ block.title }}</h3></div></div>
+    <table class="table table-sm mb-0"><tbody>
+      {% for label, value in block.rows %}<tr><td>{{ label }}</td><td class="text-end fw-semibold">{{ value|intcomma }}</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  {% endfor %}
+  <section class="an-card">
+    <div class="an-card-head"><div><h3><i class="fas fa-hdd me-2 text-muted"></i>Stored files</h3><p>{{ s.storage.total_files|intcomma }} files · {{ s.storage.total_mb }} MB on the server.</p></div></div>
+    <table class="table table-sm mb-0"><tbody>
+      {% for f in s.storage.kinds %}<tr><td>{{ f.label }} <small class="text-muted">{{ f.visibility }}</small></td><td class="text-end">{{ f.value }}</td><td class="text-end text-muted">{{ f.mb }} MB</td></tr>{% empty %}<tr><td class="text-muted">No files copied yet.</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  <section class="an-card">
+    <div class="an-card-head"><div><h3><i class="fas fa-user-shield me-2 text-muted"></i>Admin sign-ins</h3><p>In this period.</p></div></div>
+    <table class="table table-sm mb-0"><tbody>
+      <tr><td>Successful</td><td class="text-end fw-semibold">{{ s.security.ok }}</td></tr>
+      <tr><td>Failed</td><td class="text-end fw-semibold {% if s.security.failed %}text-danger{% endif %}">{{ s.security.failed }}</td></tr>
+    </tbody></table>
+  </section>
+</div>
+</div>
+
+{{ s.kpis|json_script:"u-kpis" }}
+{{ s.activity|json_script:"u-activity" }}
+{{ t.labels|json_script:"u-dau-labels" }}
+{{ t.dau|json_script:"u-dau" }}
+{{ t.by_hour|json_script:"u-hours" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{% admin_asset 'assets/js/sudotag-charts.js' %}"></script>
+<script>
+(function () {
+  function data(id) { var el = document.getElementById(id); return el ? JSON.parse(el.textContent) : null; }
+  var C = STCharts.colors;
+  var kpis = data('u-kpis');
+  document.querySelectorAll('[data-spark]').forEach(function (svg) {
+    STCharts.spark(svg, kpis[+svg.getAttribute('data-spark')].spark, C.series[0]);
+  });
+  var act = data('u-activity');
+  STCharts.metricBars(document.getElementById('activity-chart'), {
+    labels: act.labels, series: act.series,
+    switchEl: document.getElementById('activity-switch'), summaryEl: document.getElementById('activity-summary')
+  });
+  var dau = data('u-dau');
+  if (dau && document.getElementById('dau-chart')) {
+    STCharts.line(document.getElementById('dau-chart'), { labels: data('u-dau-labels'), series: [{ label: 'Active customers', data: dau }], fill: true, smooth: true });
+  }
+  var hours = data('u-hours');
+  if (hours && document.getElementById('hour-chart')) {
+    STCharts.bars(document.getElementById('hour-chart'), { labels: hours.map(function (_, h) { return (h < 10 ? '0' : '') + h + ':00'; }), label: 'Requests', data: hours });
+  }
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.an-tabs [role="tab"]'));
+  function show(tab, focus) {
+    tabs.forEach(function (t) {
+      var on = t === tab;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    });
+    if (focus) tab.focus();
+    try { localStorage.setItem('st-usage-tab', tab.id); } catch (e) {}
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { show(t); });
+    t.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') show(tabs[(i + 1) % tabs.length], true);
+      if (e.key === 'ArrowLeft') show(tabs[(i - 1 + tabs.length) % tabs.length], true);
+    });
+  });
+  try { var saved = document.getElementById(localStorage.getItem('st-usage-tab')); if (saved) show(saved); } catch (e) {}
+})();
+</script>
+{% endblock %}

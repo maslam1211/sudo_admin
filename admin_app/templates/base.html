@@ -43,6 +43,12 @@
                     <span>Analytics</span>
                 </a>
             </div>
+            <div class="sidebar-menu-item">
+                <a href="{% url 'usage_analytics' %}" class="sidebar-menu-link {% if request.path == '/admin/usage/' %}active{% endif %}">
+                    <i class="fas fa-chart-pie"></i>
+                    <span>Usage</span>
+                </a>
+            </div>
 
             <div class="sidebar-section">QR Codes</div>
 
