@@ -1,0 +1,119 @@
+/* CivicSense public page — builds on signal.css tokens (works in light and dark). */
+
+.st-civic-hero__grid {
+  display: grid;
+  gap: clamp(32px, 5vw, 64px);
+  align-items: center;
+}
+@media (min-width: 960px) {
+  .st-civic-hero__grid { grid-template-columns: 1.15fr .85fr; }
+}
+.st-civic-hero__title { font-size: clamp(38px, 6.4vw, 72px); line-height: 1.02; }
+.st-civic-hero__cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.st-civic-hero__note { margin-top: 18px !important; font-size: 14px !important; }
+.st-civic-hero__note a { color: var(--text-mid); text-decoration: underline; text-underline-offset: 3px; }
+.st-civic-hero__note a:hover { color: var(--signal); }
+
+/* Mock report card */
+.st-civic-card { padding: 18px; border-radius: var(--r-card); max-width: 420px; width: 100%; justify-self: center; }
+.st-civic-card__bar { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--text-lo); margin-bottom: 14px; }
+.st-civic-card__bar .st-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--safe); box-shadow: 0 0 10px var(--safe); }
+.st-civic-card__photo {
+  display: grid; place-items: center; gap: 8px; aspect-ratio: 16 / 9; border-radius: var(--r-sm);
+  border: 1px dashed var(--line-hi); background: var(--glass); color: var(--text-lo); font-size: 13px;
+}
+.st-civic-card__photo i { font-size: 30px; color: var(--signal); }
+.st-civic-card__rows { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.st-civic-card__rows li {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-sm);
+  background: var(--glass); border: 1px solid var(--line); font-size: 14px; color: var(--text-mid);
+}
+.st-civic-card__rows i { color: var(--signal); }
+.st-civic-card__done {
+  display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: var(--r-sm);
+  background: rgba(0, 229, 168, .12); color: var(--safe); font-weight: 600; font-size: 14px;
+}
+
+/* Impact counters */
+.st-civic-stats { padding: 0 0 clamp(24px, 4vw, 40px); }
+.st-civic-stats__grid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; margin: 0;
+  border-radius: var(--r-card); overflow: hidden; border: 1px solid var(--line); background: var(--line);
+}
+@media (min-width: 760px) { .st-civic-stats__grid { grid-template-columns: repeat(4, 1fr); } }
+.st-civic-stats__grid > div { padding: 22px 20px; background: var(--bg-panel); }
+.st-civic-stats__grid dt { font-size: 13px; color: var(--text-lo); }
+.st-civic-stats__grid dd { margin: 6px 0 0; font-size: clamp(26px, 3.4vw, 38px); font-weight: 700; color: var(--text-hi); letter-spacing: 0; }
+
+/* Issue types */
+.st-civic-types { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
+@media (min-width: 760px) { .st-civic-types { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; } }
+.st-civic-type { display: grid; align-content: start; gap: 6px; padding: 16px; border-radius: var(--r-card); }
+@media (min-width: 760px) { .st-civic-type { padding: 20px; } }
+.st-civic-type i { font-size: 24px; color: var(--signal); margin-bottom: 6px; }
+.st-civic-type b { font-size: 17px; color: var(--text-hi); }
+.st-civic-type span { font-size: 14px; color: var(--text-lo); line-height: 1.5; }
+.st-civic-type--urgent i { color: var(--alert); }
+
+/* Steps */
+.st-civic-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+@media (min-width: 760px) { .st-civic-steps { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1100px) { .st-civic-steps { grid-template-columns: repeat(4, 1fr); } }
+.st-civic-steps li {
+  position: relative; padding: 22px 20px 20px; border-radius: var(--r-card);
+  border: 1px solid var(--line); background: var(--bg-panel);
+}
+.st-civic-steps__n { position: absolute; top: 18px; right: 18px; font-size: 12px; color: var(--text-lo); }
+.st-civic-steps i { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--grad); color: var(--signal-ink); font-size: 20px; }
+.st-civic-steps b { display: block; margin-top: 14px; font-size: 18px; color: var(--text-hi); }
+.st-civic-steps p { margin: 6px 0 0; font-size: 14px; color: var(--text-lo); line-height: 1.55; }
+
+.st-civic-split { display: grid; gap: 14px; margin-top: 24px; }
+@media (min-width: 860px) { .st-civic-split { grid-template-columns: 1fr 1fr; } }
+.st-civic-panel { padding: 22px; border-radius: var(--r-card); }
+.st-civic-panel h3 { display: flex; align-items: center; gap: 10px; font-size: 19px; margin: 0 0 12px; }
+.st-civic-panel h3 i { color: var(--signal); }
+.st-civic-panel ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; color: var(--text-mid); font-size: 15px; line-height: 1.5; }
+.st-civic-panel b { color: var(--text-hi); }
+
+/* Points */
+.st-civic-points__grid { display: grid; gap: 14px; }
+@media (min-width: 860px) { .st-civic-points__grid { grid-template-columns: 1.2fr 1fr; align-items: start; } }
+.st-civic-table { width: 100%; border-collapse: collapse; border-radius: var(--r-card); overflow: hidden; }
+.st-civic-table caption { caption-side: top; text-align: left; padding: 18px 20px 6px; font-weight: 600; color: var(--text-hi); }
+.st-civic-table th, .st-civic-table td { padding: 14px 20px; border-top: 1px solid var(--line); text-align: left; font-weight: 500; }
+.st-civic-table th { color: var(--text-mid); }
+.st-civic-table td { text-align: right; color: var(--safe); font-weight: 700; font-size: 16px; }
+.st-civic-levels { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.st-civic-levels li {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px;
+  padding: 14px 18px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--bg-panel);
+}
+.st-civic-levels i { color: var(--amber); }
+.st-civic-levels li:nth-child(1) i { color: var(--text-lo); }
+.st-civic-levels li:nth-child(4) i { color: var(--signal); }
+.st-civic-levels b { color: var(--text-hi); }
+.st-civic-levels span { font-size: 12px; color: var(--text-lo); }
+
+/* Leaderboard */
+.st-civic-leaders { list-style: none; margin: 0; padding: 6px; border-radius: var(--r-card); max-width: 760px; }
+.st-civic-leaders li { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r-sm); }
+.st-civic-leaders li + li { border-top: 1px solid var(--line); }
+.st-civic-leaders__rank { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-size: 13px; color: var(--text-lo); background: var(--glass); }
+.st-civic-leaders li.is-top .st-civic-leaders__rank { background: var(--grad); color: var(--signal-ink); font-weight: 700; }
+.st-civic-leaders__name { display: grid; min-width: 0; }
+.st-civic-leaders__name b { color: var(--text-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-civic-leaders__name small { font-size: 12px; color: var(--text-lo); }
+.st-civic-leaders__pts { font-size: 14px; color: var(--safe); font-weight: 700; }
+.st-civic-empty { display: flex; align-items: center; gap: 12px; max-width: 760px; padding: 20px 22px; border-radius: var(--r-card); color: var(--text-mid); }
+.st-civic-empty i { color: var(--amber); font-size: 20px; }
+
+/* Campaigns */
+.st-civic-campaigns { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.st-civic-campaign { border-radius: var(--r-card); overflow: hidden; display: flex; flex-direction: column; }
+.st-civic-campaign img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: var(--bg-raise); }
+.st-civic-campaign__body { padding: 18px 20px 20px; display: grid; gap: 8px; justify-items: start; }
+.st-civic-campaign__body .st-tagpill { margin-left: 0; }
+.st-civic-campaign h3 { font-size: 19px; margin: 0; }
+.st-civic-campaign p { margin: 0; font-size: 14px; color: var(--text-lo); line-height: 1.55; }
+.st-civic-campaign a { color: var(--signal); font-weight: 600; font-size: 14px; }

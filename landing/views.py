@@ -151,3 +151,102 @@ def fleet(request):
 
 def help_page(request):
     return render(request, 'help.html')
+
+
+# ─── CivicSense (public page) ───────────────────────────────────────────────
+
+CIVIC_PUBLIC_CACHE_KEY = 'landing_civic_public_v1'
+CIVIC_PUBLIC_CACHE_SECONDS = 300
+CIVIC_LEADERBOARD_SIZE = 10
+CIVIC_CAMPAIGN_LIMIT = 6
+# Below this, the counters read as "1 report, 0 resolved" and undersell the feature.
+CIVIC_STATS_MIN_REPORTS = 25
+
+# Same keys as civic.service.CATEGORIES; icons are bootstrap-icons names.
+CIVIC_ISSUE_TYPES = (
+    ('wrong_parking', 'Wrong parking', 'Parked where it blocks other people.', 'p-circle'),
+    ('road_obstruction', 'Blocking the road', 'Stopped in a way that holds up traffic.', 'sign-stop'),
+    ('footpath_blocking', 'Blocking a footpath', 'Parked on the walkway, pushing people into the road.', 'person-walking'),
+    ('emergency_access', 'Blocking emergency access', 'In the way of an ambulance, fire exit or hospital gate.', 'hospital'),
+    ('driveway_blocking', 'Blocking a driveway or gate', 'Parked across someone’s gate or garage.', 'door-closed'),
+    ('abandoned_vehicle', 'Left unattended', 'Looks abandoned and has not moved for a long time.', 'hourglass-split'),
+    ('other', 'Something else', 'Any other problem a vehicle is causing in public.', 'three-dots'),
+)
+
+
+def _civic_public_data():
+    """Live campaigns, impact counters and this month's leaderboard.
+
+    Everything here is already public by design: campaigns are published by
+    admins, counters are the "public impact" stats, and leaderboard rows carry
+    a name only when the member chose to be shown. Cached; any read that fails
+    leaves its part empty so the page still renders.
+    """
+    from django.core.cache import cache
+
+    cached = cache.get(CIVIC_PUBLIC_CACHE_KEY)
+    if cached is not None:
+        return cached
+
+    from datetime import datetime, timezone
+    import logging
+
+    from admin_app import civic_admin as ca
+
+    log = logging.getLogger(__name__)
+    data = {'campaigns': [], 'stats': None, 'leaderboard': []}
+    try:
+        from admin_app.views import db
+    except Exception:
+        log.warning('civic public page: database unavailable')
+        return data
+
+    def https_only(url):
+        url = str(url or '').strip()
+        return url if url.lower().startswith('https://') else ''
+
+    try:
+        data['campaigns'] = [
+            {
+                'title': c['title'],
+                'description': c['description'],
+                'category_label': c['category_label'],
+                'cover_url': https_only(c['cover_url']),
+                'link_url': https_only(c['link_url']),
+            }
+            for c in ca.list_campaigns(db) if c['state'] == 'live' and c['title']
+        ][:CIVIC_CAMPAIGN_LIMIT]
+    except Exception:
+        log.warning('civic public page: campaigns read failed', exc_info=True)
+    try:
+        stats = ca.get_stats(db)
+        if stats.get('totalReports', 0) >= CIVIC_STATS_MIN_REPORTS:
+            data['stats'] = {k: stats.get(k, 0) for k in
+                             ('totalReports', 'resolvedReports', 'ownerAcknowledgements', 'activeReporters')}
+    except Exception:
+        log.warning('civic public page: stats read failed', exc_info=True)
+    rows = ca.get_leaderboard(db, ca.month_key(datetime.now(timezone.utc)), limit=CIVIC_LEADERBOARD_SIZE)
+    # Never pass the random leaderboard id to the page.
+    data['leaderboard'] = [
+        {'name': r['name'], 'month_points': r['month_points'], 'level_name': r['level_name']} for r in rows
+    ]
+
+    cache.set(CIVIC_PUBLIC_CACHE_KEY, data, CIVIC_PUBLIC_CACHE_SECONDS)
+    return data
+
+
+def civic_sense(request):
+    from datetime import datetime, timezone
+
+    from admin_app import civic_admin as ca
+
+    data = _civic_public_data()
+    return render(request, 'civic_sense.html', {
+        **data,
+        'issue_types': CIVIC_ISSUE_TYPES,
+        'levels': [{'min': m, 'name': name} for m, _key, name in ca.LEVELS],
+        'points': ca.POINTS,
+        'month_label': datetime.now(timezone.utc).strftime('%B %Y'),
+        'play_store_url': PLAY_STORE_URL,
+        'app_store_url': APP_STORE_URL,
+    })

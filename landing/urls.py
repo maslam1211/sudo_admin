@@ -10,6 +10,7 @@ urlpatterns = [
     path('features/', views.features, name='features'),
     path('fleet/', views.fleet, name='fleet'),
     path('help/', views.help_page, name='help'),
+    path('civic-sense/', views.civic_sense, name='civic_sense'),
     # Mobile shares https://sudotag.com/r/{CODE} (no trailing slash).
     # Accept both forms so APPEND_SLASH / nginx never 404 the invite.
     re_path(

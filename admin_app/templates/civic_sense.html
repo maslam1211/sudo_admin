@@ -1,0 +1,201 @@
+{% extends "landing_base.html" %}
+{% load static custom_filters %}
+{% block title %}CivicSense · SudoTag{% endblock %}
+{% block description %}CivicSense in the SudoTag app: report a vehicle blocking a road, gate or footpath. The owner is alerted privately and you earn civic points when it's sorted.{% endblock %}
+{% block extra_css %}<link href="{% landing_asset 'css/civic.css' %}" rel="stylesheet">{% endblock %}
+{% block content %}
+    <span id="hero" class="st-anchor" aria-hidden="true"></span>
+
+    <!-- ============ CivicSense · hero ============ -->
+    <section class="st-section st-civic-hero st-page-first" aria-labelledby="civicTitle">
+      <div class="st-wrap st-civic-hero__grid">
+        <header class="st-head st-reveal">
+          <p class="st-kicker">CivicSense <span class="st-tagpill st-tagpill--live">In the app</span></p>
+          <h1 id="civicTitle" class="st-civic-hero__title">See a problem? <span class="st-grad">Report it. Get it sorted.</span></h1>
+          <p>A car across your gate, a bike on the footpath, an ambulance that can&rsquo;t get through. With CivicSense in the SudoTag app, you snap a photo and SudoTag alerts the owner privately. You earn civic points when it&rsquo;s sorted.</p>
+          <div class="st-civic-hero__cta">
+            <a class="st-btn st-btn--signal" href="{{ play_store_url }}" target="_blank" rel="noopener noreferrer" data-magnetic><i class="bi bi-google-play" aria-hidden="true"></i><span>Report on Android</span></a>
+            <a class="st-btn st-btn--line" href="{{ app_store_url }}" target="_blank" rel="noopener noreferrer" data-magnetic><i class="bi bi-apple" aria-hidden="true"></i><span>Report on iPhone</span></a>
+          </div>
+          <p class="st-civic-hero__note"><a href="#how">How a report works</a> &middot; <a href="#points">Civic points</a>{% if leaderboard %} &middot; <a href="#leaderboard">This month&rsquo;s leaders</a>{% endif %}</p>
+        </header>
+
+        <div class="st-civic-card st-glass st-reveal" aria-hidden="true">
+          <div class="st-civic-card__bar"><span class="st-dot"></span><span class="st-mono">CivicSense &middot; New report</span></div>
+          <div class="st-civic-card__photo"><i class="bi bi-camera-fill"></i><span>Photo of the vehicle</span></div>
+          <ul class="st-civic-card__rows">
+            <li><i class="bi bi-door-closed"></i><span>Blocking a driveway or gate</span></li>
+            <li><i class="bi bi-geo-alt-fill"></i><span>Location added</span></li>
+            <li><i class="bi bi-bell-fill"></i><span>Owner alerted privately</span></li>
+          </ul>
+          <div class="st-civic-card__done"><i class="bi bi-patch-check-fill"></i><span>Resolved &middot; +10 points</span></div>
+        </div>
+      </div>
+    </section>
+
+    {% if stats %}
+    <!-- ============ Impact counters ============ -->
+    <section class="st-civic-stats" aria-label="CivicSense so far">
+      <div class="st-wrap">
+        <dl class="st-civic-stats__grid st-reveal">
+          <div><dt>Reports made</dt><dd class="st-mono">{{ stats.totalReports }}</dd></div>
+          <div><dt>Problems resolved</dt><dd class="st-mono">{{ stats.resolvedReports }}</dd></div>
+          <div><dt>Owners who responded</dt><dd class="st-mono">{{ stats.ownerAcknowledgements }}</dd></div>
+          <div><dt>People reporting</dt><dd class="st-mono">{{ stats.activeReporters }}</dd></div>
+        </dl>
+      </div>
+    </section>
+    {% endif %}
+
+    <!-- ============ What you can report ============ -->
+    <section class="st-section" id="report" aria-labelledby="civicTypesTitle">
+      <div class="st-wrap">
+        <header class="st-head st-reveal">
+          <p class="st-kicker">What you can report</p>
+          <h2 id="civicTypesTitle">Seven everyday problems.</h2>
+          <p>Pick the one that fits. The vehicle number is optional, but it lets SudoTag alert the owner directly if they use SudoTag.</p>
+        </header>
+        <ul class="st-civic-types">
+          {% for key, label, desc, icon in issue_types %}
+          <li class="st-civic-type st-glass st-reveal{% if key == 'emergency_access' %} st-civic-type--urgent{% endif %}" style="--d:{{ forloop.counter0 }}0ms">
+            <i class="bi bi-{{ icon }}" aria-hidden="true"></i>
+            <b>{{ label }}</b>
+            <span>{{ desc }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ How a report works ============ -->
+    <section class="st-section st-civic-how" id="how" aria-labelledby="civicHowTitle">
+      <div class="st-wrap">
+        <header class="st-head st-reveal">
+          <p class="st-kicker">How a report works</p>
+          <h2 id="civicHowTitle">From photo to <span class="st-grad">sorted.</span></h2>
+        </header>
+        <ol class="st-civic-steps">
+          <li class="st-reveal">
+            <span class="st-civic-steps__n st-mono">01</span>
+            <i class="bi bi-camera-fill" aria-hidden="true"></i>
+            <b>Snap and send</b>
+            <p>Add up to 3 photos, the location, and the vehicle number if you can see it. A short note helps.</p>
+          </li>
+          <li class="st-reveal">
+            <span class="st-civic-steps__n st-mono">02</span>
+            <i class="bi bi-bell-fill" aria-hidden="true"></i>
+            <b>The owner is alerted</b>
+            <p>If the vehicle is on SudoTag, its owner gets a private alert. They never see who reported it.</p>
+          </li>
+          <li class="st-reveal">
+            <span class="st-civic-steps__n st-mono">03</span>
+            <i class="bi bi-patch-check-fill" aria-hidden="true"></i>
+            <b>SudoTag reviews it</b>
+            <p>Our team checks the report. Duplicates, and reports that don&rsquo;t hold up, are closed.</p>
+          </li>
+          <li class="st-reveal">
+            <span class="st-civic-steps__n st-mono">04</span>
+            <i class="bi bi-award-fill" aria-hidden="true"></i>
+            <b>Points when it&rsquo;s sorted</b>
+            <p>You earn points when your report is verified, and more when it&rsquo;s resolved.</p>
+          </li>
+        </ol>
+
+        <div class="st-civic-split">
+          <div class="st-civic-panel st-glass st-reveal">
+            <h3><i class="bi bi-shield-lock-fill" aria-hidden="true"></i> Fair for everyone</h3>
+            <ul>
+              <li>The owner never sees who reported their vehicle.</li>
+              <li>Up to 5 reports a day, and no more than 2 about the same vehicle.</li>
+              <li>Photos are deleted automatically, 7 days after a report closes and never later than 30 days.</li>
+              <li>Owners can dispute a report they think is wrong.</li>
+            </ul>
+          </div>
+          <div class="st-civic-panel st-glass st-reveal">
+            <h3><i class="bi bi-bell-fill" aria-hidden="true"></i> Got an alert about your vehicle?</h3>
+            <ul>
+              <li>Open it in the SudoTag app to see what was reported and where.</li>
+              <li>Tap <b>Acknowledge</b>, mark it <b>Resolved</b> once you&rsquo;ve moved, or <b>Dispute</b> it.</li>
+              <li>Respond within 30 minutes to earn {{ points.owner_fast_response }} points ({{ points.owner_response }} after that).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Points & levels ============ -->
+    <section class="st-section" id="points" aria-labelledby="civicPointsTitle">
+      <div class="st-wrap st-civic-points">
+        <header class="st-head st-reveal">
+          <p class="st-kicker">Civic points</p>
+          <h2 id="civicPointsTitle">Do good, <span class="st-grad">level up.</span></h2>
+          <p>Points add up to your level. You can earn up to {{ points.daily_cap }} points a day.</p>
+        </header>
+        <div class="st-civic-points__grid">
+          <table class="st-civic-table st-glass st-reveal">
+            <caption>How you earn points</caption>
+            <tbody>
+              <tr><th scope="row">Your report is verified</th><td class="st-mono">+{{ points.report_verified }}</td></tr>
+              <tr><th scope="row">Your report is resolved</th><td class="st-mono">+{{ points.report_resolved }}</td></tr>
+              <tr><th scope="row">Owner: respond within 30 min</th><td class="st-mono">+{{ points.owner_fast_response }}</td></tr>
+              <tr><th scope="row">Owner: respond later</th><td class="st-mono">+{{ points.owner_response }}</td></tr>
+            </tbody>
+          </table>
+          <ol class="st-civic-levels st-reveal" aria-label="Levels">
+            {% for level in levels %}
+            <li><i class="bi bi-trophy-fill" aria-hidden="true"></i><b>{{ level.name }}</b><span class="st-mono">{% if level.min %}{{ level.min }}+ pts{% else %}Start here{% endif %}</span></li>
+            {% endfor %}
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Leaderboard ============ -->
+    <section class="st-section st-civic-board" id="leaderboard" aria-labelledby="civicBoardTitle">
+      <div class="st-wrap">
+        <header class="st-head st-reveal">
+          <p class="st-kicker">Leaderboard &middot; {{ month_label }}</p>
+          <h2 id="civicBoardTitle">This month&rsquo;s top reporters.</h2>
+          <p>Names appear only for people who chose to show them in the app. Everyone else is listed as &ldquo;SudoTag member&rdquo;.</p>
+        </header>
+        {% if leaderboard %}
+        <ol class="st-civic-leaders st-glass st-reveal">
+          {% for row in leaderboard %}
+          <li{% if forloop.counter <= 3 %} class="is-top"{% endif %}>
+            <span class="st-civic-leaders__rank st-mono">{{ forloop.counter }}</span>
+            <span class="st-civic-leaders__name"><b>{{ row.name }}</b><small>{{ row.level_name }}</small></span>
+            <span class="st-civic-leaders__pts st-mono">{{ row.month_points }} pts</span>
+          </li>
+          {% endfor %}
+        </ol>
+        {% else %}
+        <p class="st-civic-empty st-glass st-reveal"><i class="bi bi-trophy-fill" aria-hidden="true"></i> No points yet this month. Your first report could put you at the top.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    {% if campaigns %}
+    <!-- ============ Awareness campaigns ============ -->
+    <section class="st-section" id="awareness" aria-labelledby="civicAwareTitle">
+      <div class="st-wrap">
+        <header class="st-head st-reveal">
+          <p class="st-kicker"><i class="bi bi-megaphone-fill" aria-hidden="true"></i> Awareness</p>
+          <h2 id="civicAwareTitle">Good to know on the road.</h2>
+        </header>
+        <div class="st-civic-campaigns">
+          {% for c in campaigns %}
+          <article class="st-civic-campaign st-glass st-reveal">
+            {% if c.cover_url %}<img src="{{ c.cover_url }}" alt="" loading="lazy" decoding="async">{% endif %}
+            <div class="st-civic-campaign__body">
+              <span class="st-tagpill">{{ c.category_label }}</span>
+              <h3>{{ c.title }}</h3>
+              {% if c.description %}<p>{{ c.description|linebreaksbr }}</p>{% endif %}
+              {% if c.link_url %}<a href="{{ c.link_url }}" target="_blank" rel="noopener noreferrer nofollow">Read more <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% endif %}
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+    {% endif %}
+{% endblock %}

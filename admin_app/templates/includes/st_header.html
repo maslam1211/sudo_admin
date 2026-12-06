@@ -6,6 +6,7 @@
       <nav class="st-nav" id="stNav" aria-label="Main">
         <a href="{% url 'how_it_works' %}"{% if u == 'how_it_works' %} class="is-active" aria-current="page"{% endif %}>How it works</a>
         <a href="{% url 'features' %}"{% if u == 'features' %} class="is-active" aria-current="page"{% endif %}>Features</a>
+        <a href="{% url 'civic_sense' %}"{% if u == 'civic_sense' %} class="is-active" aria-current="page"{% endif %}>CivicSense</a>
         <a href="{% url 'fleet' %}"{% if u == 'fleet' %} class="is-active" aria-current="page"{% endif %}>Fleet <span class="st-soon">Soon</span></a>
         <a href="{% url 'help' %}"{% if u == 'help' %} class="is-active" aria-current="page"{% endif %}>Help</a>
         <a href="{% url 'buy_now' %}" class="st-nav__mobile-only">Buy SudoTag</a>
