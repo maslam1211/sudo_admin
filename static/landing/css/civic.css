@@ -54,6 +54,14 @@
 .st-civic-type b { font-size: 17px; color: var(--text-hi); }
 .st-civic-type span { font-size: 14px; color: var(--text-lo); line-height: 1.5; }
 .st-civic-type--urgent i { color: var(--alert); }
+/* Stagger the reveal: 0, 60, 120 … ms (was an inline style in the template) */
+.st-civic-type:nth-child(1) { --d: 0ms; }
+.st-civic-type:nth-child(2) { --d: 60ms; }
+.st-civic-type:nth-child(3) { --d: 120ms; }
+.st-civic-type:nth-child(4) { --d: 180ms; }
+.st-civic-type:nth-child(5) { --d: 240ms; }
+.st-civic-type:nth-child(6) { --d: 300ms; }
+.st-civic-type:nth-child(7) { --d: 360ms; }
 
 /* Steps */
 .st-civic-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }

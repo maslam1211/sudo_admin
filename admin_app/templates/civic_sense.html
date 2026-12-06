@@ -57,7 +57,7 @@
         </header>
         <ul class="st-civic-types">
           {% for key, label, desc, icon in issue_types %}
-          <li class="st-civic-type st-glass st-reveal{% if key == 'emergency_access' %} st-civic-type--urgent{% endif %}" style="--d:{{ forloop.counter0 }}0ms">
+          <li class="st-civic-type st-glass st-reveal{% if key == 'emergency_access' %} st-civic-type--urgent{% endif %}">
             <i class="bi bi-{{ icon }}" aria-hidden="true"></i>
             <b>{{ label }}</b>
             <span>{{ desc }}</span>
