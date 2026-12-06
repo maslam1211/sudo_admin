@@ -1256,22 +1256,6 @@
       display: block !important;
     }
 
-    body.notify-app .notify-emergency-call-panel .notify-emergency-call-title {
-      margin: 0 0 8px;
-      font-size: 1.08rem;
-      font-weight: 800;
-      line-height: 1.35;
-      color: #ffcdd2;
-      letter-spacing: 0.02em;
-    }
-
-    body.notify-app .notify-emergency-call-panel .notify-emergency-call-lead {
-      margin: 0 0 16px;
-      font-size: 0.82rem;
-      line-height: 1.55;
-      color: rgba(255, 255, 255, 0.72);
-    }
-
     body.notify-app .notify-emergency-call-panel .notify-dock-phone,
     body.notify-app .notify-emergency-call-panel .notify-dock-actions {
       margin-bottom: 12px;
@@ -2817,86 +2801,291 @@
     }
 
     .emergency-gate-dialog h3 {
-      text-align: center;
-      font-size: 1.05rem;
-      font-weight: 700;
-      margin: 0 0 10px;
-      color: #ffcdd2;
-      letter-spacing: 0.04em;
+      margin: 0;
+      font-size: 1.3rem;
+      font-weight: 800;
+      line-height: 1.2;
+      color: #fff;
+      letter-spacing: -0.01em;
     }
 
-    .emergency-gate-illustration {
-      width: 100%;
-      max-height: 150px;
-      border-radius: 12px;
-      margin-bottom: 12px;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      overflow: hidden;
-      background: linear-gradient(145deg, #0d1642 0%, #1a237e 40%, #6a1b9a 100%);
-      line-height: 0;
+    .eg-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin: 6px 0 12px;
     }
 
-    .emergency-gate-illustration svg {
-      width: 100%;
-      height: auto;
-      display: block;
+    .eg-badge,
+    .ec-pulse {
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      font-size: 1.5rem;
+      color: #fff;
+      background: linear-gradient(145deg, #ef5350 0%, #b71c1c 100%);
+      box-shadow: 0 8px 22px rgba(229, 57, 53, 0.4);
     }
 
-    .emergency-gate-legal {
-      font-size: 0.78rem;
-      line-height: 1.5;
-      color: rgba(255, 255, 255, 0.82);
-      margin: 0 0 14px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: rgba(0, 0, 0, 0.35);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+    .eg-kicker {
+      margin: 0 0 2px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #ff8a80;
     }
 
-    .emergency-gate-legal strong {
-      color: #ffab91;
-    }
-
-    .emergency-gate-sudo-notice {
-      font-size: 0.76rem;
-      line-height: 1.5;
-      color: #ffccbc;
+    .eg-lead {
       margin: 0 0 12px;
-      padding: 10px 12px;
-      text-align: center;
-      border-radius: 12px;
-      background: rgba(183, 28, 28, 0.28);
-      border: 1px solid rgba(229, 57, 53, 0.45);
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: rgba(255, 255, 255, 0.78);
     }
 
-    .emergency-gate-sudo-notice strong {
-      color: #ffab91;
+    .eg-uses {
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 0 0 10px;
+      padding: 0;
+    }
+
+    .eg-uses li {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #e8f5e9;
+      background: rgba(67, 160, 71, 0.16);
+      border: 1px solid rgba(102, 187, 106, 0.35);
+    }
+
+    .eg-uses li i {
+      color: #81c784;
+    }
+
+    .eg-misuse {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      margin: 0 0 18px;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: rgba(255, 255, 255, 0.62);
+    }
+
+    .eg-misuse i {
+      margin-top: 1px;
+      color: #ff8a80;
+    }
+
+    .emergency-gate-verify {
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
 
     .emergency-gate-verify label {
       display: block;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: rgba(255, 255, 255, 0.9);
-      margin-bottom: 6px;
-    }
-
-    .emergency-gate-verify input {
-      width: 100%;
-      letter-spacing: 0.35em;
-      text-align: center;
-      font-size: 1.25rem;
+      margin: 0 0 2px;
+      font-size: 0.95rem;
       font-weight: 700;
-      padding: 12px;
-      border-radius: 12px;
-      border: 2px solid rgba(255, 255, 255, 0.2);
-      background: rgba(0, 0, 0, 0.45);
       color: #fff;
     }
 
-    .emergency-gate-verify input:focus {
+    .eg-hint {
+      margin: 0 0 12px;
+      font-size: 0.8rem;
+      color: rgba(255, 255, 255, 0.6);
+    }
+
+    /* Looks like a number plate: white plate, blue IND strip, black digits */
+    .eg-plate {
+      display: flex;
+      align-items: stretch;
+      overflow: hidden;
+      border-radius: 10px;
+      background: #fafafa;
+      border: 3px solid #212121;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+      transition: box-shadow 0.15s ease;
+    }
+
+    .eg-plate:focus-within {
+      box-shadow: 0 0 0 3px #ef5350;
+    }
+
+    .eg-plate-ind {
+      display: grid;
+      place-items: center;
+      padding: 0 10px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: #fff;
+      background: #1565c0;
+    }
+
+    .emergency-gate-verify .eg-plate input {
+      flex: 1 1 auto;
+      min-width: 0;
+      width: 100%;
+      padding: 10px 12px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: #111;
+      font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: 0.45em;
+      text-indent: 0.45em;
+      text-align: center;
       outline: none;
-      border-color: #ef5350;
+    }
+
+    .emergency-gate-verify .eg-plate input::placeholder {
+      color: rgba(0, 0, 0, 0.18);
+    }
+
+    .eg-112 {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 0.86rem;
+      color: #ffcdd2;
+      text-decoration: none;
+      border: 1px dashed rgba(239, 83, 80, 0.55);
+    }
+
+    .eg-112 strong {
+      color: #fff;
+    }
+
+    .eg-112:hover,
+    .eg-112:focus-visible {
+      background: rgba(229, 57, 53, 0.14);
+      color: #fff;
+    }
+
+    /* Emergency call panel (after plate check) */
+    body.notify-app .notify-emergency-call-panel.notify-reasons-panel {
+      padding: 18px 16px;
+      border-radius: 20px;
+      background: linear-gradient(165deg, rgba(183, 28, 28, 0.22) 0%, rgba(30, 30, 30, 0.9) 70%);
+      border: 1px solid rgba(229, 57, 53, 0.4);
+    }
+
+    .ec-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .ec-pulse {
+      position: relative;
+    }
+
+    .ec-pulse::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      border: 2px solid rgba(239, 83, 80, 0.7);
+      animation: ecPulse 1.8s ease-out infinite;
+    }
+
+    @keyframes ecPulse {
+      from { transform: scale(1); opacity: 1; }
+      to { transform: scale(1.45); opacity: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ec-pulse::after { animation: none; opacity: 0; }
+    }
+
+    .ec-verified {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin: 0 0 2px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #81c784;
+    }
+
+    body.notify-app .notify-emergency-call-panel .notify-emergency-call-title {
+      margin: 0;
+      font-size: 1.25rem;
+      color: #fff;
+      letter-spacing: -0.01em;
+    }
+
+    .ec-steps {
+      margin: 0 0 14px;
+      padding: 0;
+      list-style: none;
+      counter-reset: ec;
+    }
+
+    .ec-steps li {
+      counter-increment: ec;
+      position: relative;
+      padding: 0 0 10px 34px;
+      font-size: 0.86rem;
+      line-height: 1.45;
+      color: rgba(255, 255, 255, 0.82);
+    }
+
+    .ec-steps li::before {
+      content: counter(ec);
+      position: absolute;
+      left: 0;
+      top: -1px;
+      display: grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #fff;
+      background: rgba(229, 57, 53, 0.55);
+    }
+
+    body.notify-app .notify-emergency-call-panel .notify-emergency-call-lead:empty {
+      display: none;
+    }
+
+    body.notify-app .notify-emergency-call-panel .notify-emergency-call-lead {
+      margin: 0 0 10px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      color: #ffcc80;
+    }
+
+    .ec-privacy {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      margin: 14px 0 0;
+      font-size: 0.76rem;
+      line-height: 1.45;
+      color: rgba(255, 255, 255, 0.58);
     }
 
     .emergency-gate-error {
@@ -3375,6 +3564,8 @@
 
     body.notify-app .notify-swipe-call-track {
       position: relative;
+      display: block;
+      box-sizing: border-box;
       width: 100%;
       height: 56px;
       border-radius: 999px;
@@ -4638,63 +4829,42 @@
     </div>
 
     <div class="modal-overlay notify-flow-modal" id="emergencyGateModal" style="display: none;" aria-hidden="true">
-      <div class="notify-flow-sheet emergency-gate-dialog" role="dialog" aria-modal="true" aria-labelledby="emergencyGateTitle">
+      <div class="notify-flow-sheet emergency-gate-dialog" role="dialog" aria-modal="true" aria-labelledby="emergencyGateTitle" aria-describedby="emergencyGateLead">
         <div class="notify-sheet-handle" aria-hidden="true"></div>
 
-        <div class="emergency-gate-illustration" aria-hidden="true">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 130" role="img" aria-labelledby="emergencyGateSvgTitle">
-            <title id="emergencyGateSvgTitle">Emergency — verify this vehicle</title>
-            <defs>
-              <linearGradient id="egSky" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#1e3a5f"/>
-                <stop offset="100%" stop-color="#0d1b2a"/>
-              </linearGradient>
-              <linearGradient id="egRoad" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#455a64"/>
-                <stop offset="100%" stop-color="#263238"/>
-              </linearGradient>
-              <linearGradient id="egPulse" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#ff5252"/>
-                <stop offset="100%" stop-color="#b71c1c"/>
-              </linearGradient>
-            </defs>
-            <rect width="400" height="130" fill="url(#egSky)"/>
-            <circle cx="320" cy="36" r="28" fill="url(#egPulse)" opacity="0.95"/>
-            <path d="M320 22 L320 50 M306 36 L334 36" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
-            <text x="200" y="28" text-anchor="middle" fill="#e3f2fd" font-family="system-ui,sans-serif" font-size="13" font-weight="700">EMERGENCY USE</text>
-            <text x="200" y="46" text-anchor="middle" fill="#90caf9" font-family="system-ui,sans-serif" font-size="10">Confirm you are at this vehicle</text>
-            <rect x="0" y="82" width="400" height="48" fill="url(#egRoad)"/>
-            <rect x="0" y="98" width="400" height="4" fill="#fdd835" opacity="0.9"/>
-            <g transform="translate(72,52)">
-              <rect x="0" y="18" width="160" height="36" rx="6" fill="#37474f" stroke="#90a4ae" stroke-width="2"/>
-              <rect x="12" y="26" width="136" height="20" rx="3" fill="#eceff1"/>
-              <text x="80" y="41" text-anchor="middle" fill="#263238" font-family="monospace" font-size="11" font-weight="700">REG • • • ?</text>
-            </g>
-            <ellipse cx="260" cy="92" rx="22" ry="14" fill="#212121" opacity="0.9"/>
-            <ellipse cx="300" cy="92" rx="22" ry="14" fill="#212121" opacity="0.9"/>
-          </svg>
+        <div class="eg-head">
+          <span class="eg-badge" aria-hidden="true"><i class="bi bi-heart-pulse-fill"></i></span>
+          <div class="eg-head-text">
+            <p class="eg-kicker">Emergency contact</p>
+            <h3 id="emergencyGateTitle">Is this an emergency?</h3>
+          </div>
         </div>
 
-        <p class="emergency-gate-sudo-notice" role="note"><strong>SudoTag</strong> emergency contact is strictly for urgent safety situations involving this vehicle. Do not misuse this channel.</p>
+        <p class="eg-lead" id="emergencyGateLead">This calls the owner&rsquo;s emergency contact. Use it only when someone&rsquo;s safety is at risk.</p>
 
-        <h3 id="emergencyGateTitle">Emergency contact only</h3>
-
-        <p class="emergency-gate-legal">
-          <strong>This path is for genuine emergencies</strong> (for example: medical emergency, serious road incident, immediate safety risk involving this vehicle).
-          Do <strong>not</strong> use emergency contact for parking reminders, sales, pranks, harassment, or any non-emergency reason.
-          Misuse may be unlawful; you are responsible for your actions. <strong>SudoTag</strong> does not control how third parties respond.
-        </p>
+        <ul class="eg-uses" aria-label="Use it for">
+          <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i>Medical emergency</li>
+          <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i>Serious accident</li>
+          <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i>Immediate danger</li>
+        </ul>
+        <p class="eg-misuse"><i class="bi bi-x-octagon-fill" aria-hidden="true"></i><span>Not for parking, sales or pranks. Misuse may be unlawful, and you are responsible for this call.</span></p>
 
         <div class="emergency-gate-verify">
-          <label for="vehiclePlateLast4Input">Enter the <strong>last 4 numeric digits</strong> of this vehicle’s <strong>registration number</strong> (digits only, from the physical plate on this vehicle), then validate to continue.</label>
-          <input type="text" id="vehiclePlateLast4Input" name="vehicle_plate_last4" inputmode="numeric" autocomplete="off" maxlength="4" autocapitalize="off" spellcheck="false" placeholder="e.g. 1234" pattern="[0-9]*" aria-describedby="vehiclePlateLast4Error">
+          <label for="vehiclePlateLast4Input">Confirm you&rsquo;re at the vehicle</label>
+          <p class="eg-hint" id="vehiclePlateLast4Hint">Type the last 4 digits on its number plate.</p>
+          <div class="eg-plate">
+            <span class="eg-plate-ind" aria-hidden="true">IND</span>
+            <input type="text" id="vehiclePlateLast4Input" name="vehicle_plate_last4" inputmode="numeric" autocomplete="off" maxlength="4" autocapitalize="off" spellcheck="false" placeholder="0000" pattern="[0-9]*" aria-describedby="vehiclePlateLast4Hint vehiclePlateLast4Error">
+          </div>
           <p class="emergency-gate-error" id="vehiclePlateLast4Error" role="alert"></p>
         </div>
 
         <div class="emergency-gate-actions">
-          <button type="button" class="emergency-gate-btn emergency-gate-btn--primary" id="emergencyGateConfirmBtn">Validate &amp; continue</button>
+          <button type="button" class="emergency-gate-btn emergency-gate-btn--primary" id="emergencyGateConfirmBtn"><i class="bi bi-shield-check" aria-hidden="true"></i> Verify and continue</button>
           <button type="button" class="emergency-gate-btn emergency-gate-btn--ghost" id="emergencyGateCancelBtn">Go back</button>
         </div>
+
+        <a class="eg-112" href="tel:112"><i class="bi bi-telephone-outbound-fill" aria-hidden="true"></i>Life in danger? Call <strong>112</strong> first</a>
       </div>
     </div>
     {% endif %}
@@ -4945,11 +5115,20 @@
     </div>
     </section>
 
-    <section class="notify-reasons-panel notify-emergency-call-panel" id="notifyEmergencyCallPanel" hidden>
-      <h2 class="notify-emergency-call-title" id="notifyEmergencyCallPanelTitle">Emergency call</h2>
-      <p class="notify-emergency-call-lead" id="notifyEmergencyCallPanelLead">
-        Slide right to call the emergency contact on file.
-      </p>
+    <section class="notify-reasons-panel notify-emergency-call-panel" id="notifyEmergencyCallPanel" hidden aria-labelledby="notifyEmergencyCallPanelTitle">
+      <div class="ec-head">
+        <span class="ec-pulse" aria-hidden="true"><i class="bi bi-telephone-fill"></i></span>
+        <div class="ec-head-text">
+          <p class="ec-verified"><i class="bi bi-patch-check-fill" aria-hidden="true"></i> Vehicle verified</p>
+          <h2 class="notify-emergency-call-title" id="notifyEmergencyCallPanelTitle">Call emergency contact</h2>
+        </div>
+      </div>
+      <ol class="ec-steps">
+        <li>Slide the button to start the call from your phone.</li>
+        <li>SudoTag connects you to the owner&rsquo;s emergency contact.</li>
+        <li>Say what happened and where this vehicle is.</li>
+      </ol>
+      <p class="notify-emergency-call-lead" id="notifyEmergencyCallPanelLead" role="status"></p>
       <!-- Phone (#notifyDockPhoneBlock) moved here via JS -->
       <div class="notify-emergency-swipe-slot">
         <div class="notify-swipe-call-wrap notify-swipe-call-wrap--emergency" id="notifyEmergencySwipeCallWrap" hidden>
@@ -4971,6 +5150,8 @@
           </a>
         </div>
       </div>
+      <p class="ec-privacy"><i class="bi bi-shield-lock-fill" aria-hidden="true"></i> The call goes through SudoTag&rsquo;s line, so the owner&rsquo;s numbers stay private.</p>
+      <a class="eg-112 ec-112" href="tel:112"><i class="bi bi-telephone-outbound-fill" aria-hidden="true"></i>Life in danger? Call <strong>112</strong></a>
     </section>
     <aside class="notify-action-dock notify-action-dock-owner" id="notifyActionDock" role="region" aria-label="Contact actions" aria-hidden="false">
       <div class="notify-dock-panel">
@@ -5513,8 +5694,8 @@
     var NOTIFY_PICK_CALL_SUB_DEFAULT = hasActiveFamilyAssignment
       ? ('Call ' + ownerContactDisplayName + ' via SudoTag gateway')
       : 'Call via your phone (fastest)';
-    var NOTIFY_EMERGENCY_PANEL_LEAD_DEFAULT =
-      'Slide right to call the emergency contact on file.';
+    // Empty by default: the numbered steps already say how to call; this line only shows the voice cooldown.
+    var NOTIFY_EMERGENCY_PANEL_LEAD_DEFAULT = '';
     var NOTIFY_CALL_PREPARE_DIAL_DELAY_MS = 420;
     /** Legacy short celebrate hold — messaging no longer redirects via this path. */
     var NOTIFY_SUCCESS_HOLD_MS = 5200;
