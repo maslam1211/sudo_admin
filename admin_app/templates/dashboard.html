@@ -166,6 +166,11 @@
   </a>
 </div>
 
+<div class="an-card d-flex flex-wrap align-items-center justify-content-between gap-2" style="margin-bottom:1.25rem;padding:.75rem 1rem">
+  <span><i class="fas fa-sliders-h me-1"></i><strong>Active QRs count:</strong> real {{ active_qr|intcomma }}{% if active_qr_extra %} + {{ active_qr_extra|intcomma }} added = {{ active_qr_shown|intcomma }} shown{% endif %}</span>
+  <a href="{% url 'active_qr_count' %}" class="btn btn-primary btn-sm"><i class="fas fa-pen me-1"></i>Change count</a>
+</div>
+
 {% if trend %}
 <div class="db-split-row">
 <section class="an-card">
