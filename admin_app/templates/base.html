@@ -74,6 +74,13 @@
                 </a>
             </div>
 
+            <div class="sidebar-menu-item">
+                <a href="{% url 'active_qr_count' %}" class="sidebar-menu-link {% if '/active-qr-count/' in request.path %}active{% endif %}">
+                    <i class="fas fa-sliders-h"></i>
+                    <span>Active QR Count</span>
+                </a>
+            </div>
+
             <div class="sidebar-section">Commerce &amp; Customers</div>
 
             <!-- Orders & Payments -->

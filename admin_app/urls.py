@@ -44,6 +44,7 @@ urlpatterns = [
     path('register-admin/', views.register_admin, name='register_admin'),
     path('dashboard/', views.dashboard, name='dashboard'),
     path('dashboard/active-tag-extra/', views.set_active_tag_extra, name='set_active_tag_extra'),
+    path('active-qr-count/', views.active_qr_count, name='active_qr_count'),
     path('analytics/', analytics_views.analytics_page, name='analytics'),
     path('usage/', usage_views.usage_page, name='usage_analytics'),
     path('login/2fa/', admin_auth_views.admin_login_2fa, name='admin_login_2fa'),
