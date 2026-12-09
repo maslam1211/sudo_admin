@@ -154,8 +154,8 @@
   </a>
   <a class="an-kpi" href="{% url 'manage_qrs' %}">
     <span class="an-kpi-label"><i class="fas fa-qrcode"></i>Active QRs</span>
-    <span class="an-kpi-value">{{ active_qr|intcomma }}</span>
-    <span class="db-kpi-sub">{{ inactive_qr|intcomma }} in stock</span>
+    <span class="an-kpi-value">{{ active_qr_shown|default:active_qr|intcomma }}</span>
+    <span class="db-kpi-sub">{% if active_qr_extra %}Real {{ active_qr|intcomma }} + {{ active_qr_extra|intcomma }} added · {% endif %}{{ inactive_qr|intcomma }} in stock</span>
     <svg class="an-spark" data-spark="2" aria-hidden="true"></svg>
   </a>
   <a class="an-kpi" href="{% url 'view_orders' %}">
@@ -165,6 +165,17 @@
     <svg class="an-spark" data-spark="3" aria-hidden="true"></svg>
   </a>
 </div>
+
+<details class="an-card" style="margin-bottom:1.25rem;padding:.75rem 1rem">
+  <summary style="cursor:pointer;font-weight:600"><i class="fas fa-sliders-h"></i> Active QRs count: real {{ active_qr|intcomma }}{% if active_qr_extra %} + {{ active_qr_extra|intcomma }} added = {{ active_qr_shown|intcomma }} shown{% endif %}</summary>
+  <form method="post" action="{% url 'set_active_tag_extra' %}" style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-top:.75rem">
+    {% csrf_token %}
+    <label for="active-qr-extra">Add to real count</label>
+    <input id="active-qr-extra" name="extra" type="number" min="0" max="10000000" step="1" value="{{ active_qr_extra|default:0 }}" class="form-control" style="width:10rem">
+    <button type="submit" class="btn btn-primary btn-sm">Save</button>
+    <small class="text-muted">Set 0 to show the real count. The real number of assigned tags is never changed.</small>
+  </form>
+</details>
 
 {% if trend %}
 <div class="db-split-row">

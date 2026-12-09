@@ -947,6 +947,13 @@ def dashboard(request):
     context['greeting'] = 'Good morning' if hour < 12 else 'Good afternoon' if hour < 17 else 'Good evening'
     context['to_process'] = sum(status_counts.get(code, 0) for code in (0, 1, 7))
     context['qr_stock_low'] = inactive_qr < 50
+    try:
+        from .models import ActiveTagDisplay
+        context['active_qr_extra'] = ActiveTagDisplay.current_extra()
+    except Exception:
+        logger.exception('active tag display setting failed')
+        context['active_qr_extra'] = 0
+    context['active_qr_shown'] = active_qr + context['active_qr_extra']
 
     try:
         from . import analytics
@@ -6601,6 +6608,25 @@ from django.conf import settings
 import qrcode
 import base64
 from io import BytesIO
+
+@require_POST
+def set_active_tag_extra(request):
+    """Save the extra number added to the shown active-tag count."""
+    if not request.session.get('admin'):
+        messages.error(request, 'Admin access required')
+        return redirect('admin_login')
+    from .models import ActiveTagDisplay
+    raw = (request.POST.get('extra') or '').strip()
+    if not raw.isdigit() or int(raw) > 10_000_000:
+        messages.error(request, 'Enter a whole number from 0 to 10,000,000.')
+        return redirect('dashboard')
+    extra = int(raw)
+    who = str(request.session.get('admin_email') or request.session.get('admin') or '')
+    ActiveTagDisplay.objects.update_or_create(pk=1, defaults={'extra': extra, 'updated_by': who})
+    logger.info('active tag display extra set to %s by %s', extra, who)
+    messages.success(request, f'Active QRs now shows the real count + {extra:,}.')
+    return redirect('dashboard')
+
 
 def manage_qrs(request):
     if not request.session.get('admin'):

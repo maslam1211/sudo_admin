@@ -70,3 +70,25 @@ class ActivationEmailOtp(models.Model):
 
     def __str__(self) -> str:
         return f'ActivationEmailOtp({self.qr_id}, consumed={self.consumed})'
+
+
+class ActiveTagDisplay(models.Model):
+    """Admin-set extra added to the real active-tag count where it is shown.
+
+    One row (pk=1). The real count is never changed: shown = real + extra.
+    """
+
+    extra = models.PositiveIntegerField(default=0)
+    updated_by = models.CharField(max_length=255, blank=True, default='')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'active_tag_display'
+
+    @classmethod
+    def current_extra(cls) -> int:
+        row = cls.objects.filter(pk=1).only('extra').first()
+        return row.extra if row else 0
+
+    def __str__(self) -> str:
+        return f'ActiveTagDisplay(+{self.extra})'
