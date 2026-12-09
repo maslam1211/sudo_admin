@@ -6622,9 +6622,17 @@ def set_active_tag_extra(request):
         return redirect('dashboard')
     extra = int(raw)
     who = str(request.session.get('admin_email') or request.session.get('admin') or '')
+    # The app reads this doc live (appConfig is publicly readable, server-written only).
+    try:
+        db.collection('appConfig').document('activeTagDisplay').set(
+            {'extra': extra, 'updatedAt': firestore.SERVER_TIMESTAMP}, merge=True)
+    except Exception:
+        logger.exception('active tag display Firestore write failed')
+        messages.error(request, 'Could not update the app. Nothing was changed; try again.')
+        return redirect('dashboard')
     ActiveTagDisplay.objects.update_or_create(pk=1, defaults={'extra': extra, 'updated_by': who})
     logger.info('active tag display extra set to %s by %s', extra, who)
-    messages.success(request, f'Active QRs now shows the real count + {extra:,}.')
+    messages.success(request, f'Active QRs now shows the real count + {extra:,} in the admin panel and the app.')
     return redirect('dashboard')
 
 

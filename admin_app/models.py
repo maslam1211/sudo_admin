@@ -76,9 +76,13 @@ class ActiveTagDisplay(models.Model):
     """Admin-set extra added to the real active-tag count where it is shown.
 
     One row (pk=1). The real count is never changed: shown = real + extra.
+    The app mirrors this from Firestore appConfig/activeTagDisplay; both
+    default to DEFAULT_EXTRA (the app's old hard-coded +100) until saved.
     """
 
-    extra = models.PositiveIntegerField(default=0)
+    DEFAULT_EXTRA = 100
+
+    extra = models.PositiveIntegerField(default=DEFAULT_EXTRA)
     updated_by = models.CharField(max_length=255, blank=True, default='')
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -88,7 +92,7 @@ class ActiveTagDisplay(models.Model):
     @classmethod
     def current_extra(cls) -> int:
         row = cls.objects.filter(pk=1).only('extra').first()
-        return row.extra if row else 0
+        return row.extra if row else cls.DEFAULT_EXTRA
 
     def __str__(self) -> str:
         return f'ActiveTagDisplay(+{self.extra})'
