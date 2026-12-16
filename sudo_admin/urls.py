@@ -15,7 +15,8 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, include, re_path
+from admin_app import views as admin_views
 
 from api.api import api as mobile_api
 from django.views.generic import RedirectView
@@ -213,6 +214,8 @@ urlpatterns = [
     path('favicon-32x32.png', favicon_32_view, name='site_favicon_32'),
     path('favicon-96x96.png', favicon_96_view, name='site_favicon_96'),
     path('apple-touch-icon.png', apple_touch_icon_view, name='site_apple_touch_icon'),
+    # Short scan link printed on dark vehicle stickers (HTTPS://SUDOTAG.COM/Q<16-char id>).
+    re_path(r'^[Qq](?P<qr_id>[A-Za-z0-9_-]{16})/?$', admin_views.short_scan_redirect, name='short_scan_redirect'),
     path('admin/brand-logo.png', brand_logo_view, name='brand_logo_png'),
     path(
         'admin/landing-header-logo.png',

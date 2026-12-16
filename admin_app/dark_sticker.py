@@ -30,8 +30,9 @@ _SCALE = 4  # draw shapes 4× larger, then shrink, for smooth edges
 
 _BG = (0, 0, 0)
 _FG = (255, 255, 255)
-_LOGO_FRACTION = 0.25  # white logo circle diameter, as a share of the QR side
-_LOGO_GAP_MODULES = 1.2  # black ring between logo circle and nearest dots
+# Both measured from the approved artwork (448 px QR, 113 px logo, black ring to r=64.5 px).
+_LOGO_FRACTION = 0.252  # white logo circle diameter, as a share of the QR side
+_CLEAR_FRACTION = 0.144  # radius of the dot-free area around the logo, as a share of the QR side
 
 
 def normalize_theme(value) -> str:
@@ -61,8 +62,19 @@ def _logo() -> Image.Image:
     return Image.open(LOGO_PATH).convert('RGBA')
 
 
+def scan_url(qr_id: str) -> str:
+    """Short link printed on the dark sticker; /Q<id> redirects to the scan page.
+
+    Upper-case scheme, host and /Q use the QR alphanumeric mode, so every code
+    fits a 29 × 29 grid like the approved artwork instead of 45 × 45 for the
+    long /admin/send-notification/<id>/ link. Scheme and host are not case
+    sensitive, so phones open it normally.
+    """
+    return f"{settings.BASE_DOMAIN.rstrip('/').upper()}/Q{qr_id}"
+
+
 def _matrix(data: str):
-    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_H, border=0)
+    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_Q, border=0)
     qr.add_data(data)
     qr.make(fit=True)
     return qr.get_matrix()
@@ -89,8 +101,7 @@ def render_qr(data: str, side: int) -> Image.Image:
     draw = ImageDraw.Draw(img)
 
     centre = big / 2
-    logo_r = big * _LOGO_FRACTION / 2
-    clear_r = logo_r + _LOGO_GAP_MODULES * m
+    clear_r = big * _CLEAR_FRACTION
 
     dot = m * 0.9
     inset = (m - dot) / 2
@@ -98,14 +109,14 @@ def render_qr(data: str, side: int) -> Image.Image:
         for c, on in enumerate(row):
             if not on or _in_finder(r, c, n):
                 continue
-            mx, my = c * m + m / 2, r * m + m / 2
-            if (mx - centre) ** 2 + (my - centre) ** 2 < clear_r ** 2:
-                continue
             x, y = c * m + inset, r * m + inset
             draw.rounded_rectangle((x, y, x + dot, y + dot), radius=dot * 0.42, fill=_FG)
 
     for fr, fc in ((0, 0), (0, n - 7), (n - 7, 0)):
         _draw_finder(draw, fc * m, fr * m, m)
+
+    # Black disc behind the logo cuts the nearest dots, as in the artwork.
+    draw.ellipse((centre - clear_r, centre - clear_r, centre + clear_r, centre + clear_r), fill=_BG)
 
     img = img.resize((side, side), Image.Resampling.LANCZOS)
 
@@ -116,17 +127,17 @@ def render_qr(data: str, side: int) -> Image.Image:
     return img
 
 
-def compose(data: str) -> Image.Image:
-    """Full dark sticker with the QR for `data` placed in the brackets."""
+def compose(qr_id: str) -> Image.Image:
+    """Full dark sticker for this QR id, the QR placed in the brackets."""
     left, top, side = _QR_BOX
     final = _template().copy()
-    final.paste(render_qr(data, side), (left, top))
+    final.paste(render_qr(scan_url(qr_id), side), (left, top))
     return final
 
 
-def png_bytes(data: str) -> bytes:
+def png_bytes(qr_id: str) -> bytes:
     from io import BytesIO
     buf = BytesIO()
     dpi = print_dpi()
-    compose(data).save(buf, format='PNG', dpi=(dpi, dpi))
+    compose(qr_id).save(buf, format='PNG', dpi=(dpi, dpi))
     return buf.getvalue()

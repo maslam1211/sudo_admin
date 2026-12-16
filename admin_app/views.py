@@ -414,6 +414,11 @@ def _standard_vehicle_png(qr_id, base_domain, template_img, qr_size, qr_x, qr_y)
     return base64.b64encode(buffer.getvalue()).decode('utf-8')
 
 
+def short_scan_redirect(request, qr_id):
+    """/Q<id> (printed on dark stickers) opens the normal vehicle scan page."""
+    return redirect('check_id_enabled', qr_id=qr_id)
+
+
 def custom_404(request, exception):
     """
     Custom 404 handler that returns appropriate error responses.
@@ -1233,9 +1238,7 @@ def generate_qr(request):
                     if design is not None:
                         qr_code_base64 = _custom_png(f"{base_domain}/admin/send-notification/{qr_id}/")
                     elif theme == 'dark':
-                        qr_code_base64 = base64.b64encode(dark_sticker.png_bytes(
-                            f"{base_domain}/admin/send-notification/{qr_id}/"
-                        )).decode('utf-8')
+                        qr_code_base64 = base64.b64encode(dark_sticker.png_bytes(qr_id)).decode('utf-8')
                     else:
                         qr_code_base64 = _standard_vehicle_png(qr_id, base_domain, template_img, qr_size, qr_x, qr_y)
                     
@@ -7193,7 +7196,7 @@ def regenerate_qr(request, qr_id):
         )
         if theme == 'dark':
             response = HttpResponse(
-                dark_sticker.png_bytes(f"{settings.BASE_DOMAIN}/admin/send-notification/{qr_id}/"),
+                dark_sticker.png_bytes(qr_id),
                 content_type='image/png',
             )
             response['Content-Disposition'] = f'attachment; filename="qr_{qr_id}_dark.png"'
