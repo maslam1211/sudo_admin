@@ -2,7 +2,7 @@
 
 Black poster (car_dark.png) with a styled QR inside the orange brackets:
 white rounded dots, rounded finder squares and the SudoTag logo in a white
-circle in the middle. Matches car_dark_preview.png.
+circle in the middle. Matches the approved poster artwork.
 
 The light sticker (car.png) is unchanged; this is an extra option.
 """
