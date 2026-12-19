@@ -495,6 +495,21 @@
                                         <i class="fas fa-download me-1"></i>
                                         <span>Download</span>
                                     </a>
+                                    {% if qr.stickerTheme == 'dark' %}
+                                    <a class="action-btn action-btn-download"
+                                       href="{% url 'regenerate_qr' qr_id=qr.doc_id %}?theme=light"
+                                       title="Download light theme sticker" aria-label="Download light theme sticker">
+                                        <i class="fas fa-sun me-1"></i>
+                                        <span>Light</span>
+                                    </a>
+                                    {% else %}
+                                    <a class="action-btn action-btn-download"
+                                       href="{% url 'regenerate_qr' qr_id=qr.doc_id %}?theme=dark"
+                                       title="Download dark theme sticker" aria-label="Download dark theme sticker">
+                                        <i class="fas fa-moon me-1"></i>
+                                        <span>Dark</span>
+                                    </a>
+                                    {% endif %}
                                     {% if not qr.isAssigned %}
                                     <a class="action-btn action-btn-assign" 
                                        href="{% url 'assign_qr' %}?qr_id={{ qr.doc_id }}"

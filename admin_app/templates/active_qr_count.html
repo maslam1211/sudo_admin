@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}Active QR Count - SudoTag Admin{% endblock %}
+{% block page_title %}Active QR Count{% endblock %}
+
+{% block content %}
+<div class="st-page-head">
+  <div>
+    <div class="st-eyebrow">QR Codes</div>
+    <h2>Active QR count</h2>
+    <p>Change the Active QRs number shown in the admin dashboard and the app. The real number of assigned tags is never changed.</p>
+  </div>
+</div>
+
+{% if count_error %}<div class="alert alert-warning"><i class="fas fa-exclamation-triangle me-2"></i>{{ count_error }}</div>{% endif %}
+
+<div class="an-kpis">
+  <div class="an-kpi">
+    <span class="an-kpi-label"><i class="fas fa-qrcode"></i>Real active QRs</span>
+    <span class="an-kpi-value">{% if real is None %}—{% else %}{{ real|intcomma }}{% endif %}</span>
+    <span class="db-kpi-sub">Tags actually assigned</span>
+  </div>
+  <div class="an-kpi">
+    <span class="an-kpi-label"><i class="fas fa-plus"></i>Extra added</span>
+    <span class="an-kpi-value">{{ extra|intcomma }}</span>
+    <span class="db-kpi-sub">{% if row %}Set {{ row.updated_at|naturaltime }}{% if row.updated_by %} by {{ row.updated_by }}{% endif %}{% else %}Default, not saved yet{% endif %}</span>
+  </div>
+  <div class="an-kpi">
+    <span class="an-kpi-label"><i class="fas fa-eye"></i>Shown to users</span>
+    <span class="an-kpi-value">{% if real is None %}—{% else %}{{ shown|intcomma }}{% endif %}</span>
+    <span class="db-kpi-sub">Real + extra</span>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-md-6">
+    <section class="an-card" style="padding:1rem 1.25rem">
+      <h3 class="h6 mb-2"><i class="fas fa-plus-circle me-1"></i>Set the extra to add</h3>
+      <form method="post" action="{% url 'set_active_tag_extra' %}" class="d-flex flex-wrap gap-2 align-items-center">
+        {% csrf_token %}
+        <label for="aqc-extra" class="visually-hidden">Extra to add</label>
+        <input id="aqc-extra" name="extra" type="number" min="0" max="{{ extra_max }}" step="1" required value="{{ extra }}" class="form-control" style="width:12rem">
+        <button type="submit" class="btn btn-primary btn-sm">Save</button>
+      </form>
+      <small class="text-muted d-block mt-2">Set 0 to show the real count.</small>
+    </section>
+  </div>
+  <div class="col-md-6">
+    <section class="an-card" style="padding:1rem 1.25rem">
+      <h3 class="h6 mb-2"><i class="fas fa-bullseye me-1"></i>Or set the total to show</h3>
+      <form method="post" action="{% url 'set_active_tag_extra' %}" class="d-flex flex-wrap gap-2 align-items-center">
+        {% csrf_token %}
+        <label for="aqc-total" class="visually-hidden">Total to show</label>
+        <input id="aqc-total" name="total" type="number" step="1" required {% if real is not None %}min="{{ real }}" value="{{ shown }}"{% else %}disabled{% endif %} class="form-control" style="width:12rem">
+        <button type="submit" class="btn btn-primary btn-sm" {% if real is None %}disabled{% endif %}>Save</button>
+      </form>
+      <small class="text-muted d-block mt-2">The extra becomes this total minus the real count, so the shown number still grows as real tags are assigned.</small>
+    </section>
+  </div>
+</div>
+{% endblock %}

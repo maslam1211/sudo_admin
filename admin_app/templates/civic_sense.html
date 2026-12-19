@@ -10,13 +10,14 @@
     <section class="st-section st-civic-hero st-page-first" aria-labelledby="civicTitle">
       <div class="st-wrap st-civic-hero__grid">
         <header class="st-head st-reveal">
-          <p class="st-kicker">CivicSense <span class="st-tagpill st-tagpill--live">In the app</span></p>
+          <p class="st-kicker">CivicSense <span class="st-tagpill st-tagpill--live">Free for everyone</span></p>
           <h1 id="civicTitle" class="st-civic-hero__title">See a problem? <span class="st-grad">Report it. Get it sorted.</span></h1>
-          <p>A car across your gate, a bike on the footpath, an ambulance that can&rsquo;t get through. With CivicSense in the SudoTag app, you snap a photo and SudoTag alerts the owner privately. You earn civic points when it&rsquo;s sorted.</p>
+          <p>A car across your gate, a bike on the footpath, an ambulance that can&rsquo;t get through. With CivicSense, you snap a photo right here on the website or in the SudoTag app, and SudoTag alerts the owner privately. It&rsquo;s free, and you earn civic points when it&rsquo;s sorted.</p>
           <div class="st-civic-hero__cta">
-            <a class="st-btn st-btn--signal" href="{{ play_store_url }}" target="_blank" rel="noopener noreferrer" data-magnetic><i class="bi bi-google-play" aria-hidden="true"></i><span>Report on Android</span></a>
-            <a class="st-btn st-btn--line" href="{{ app_store_url }}" target="_blank" rel="noopener noreferrer" data-magnetic><i class="bi bi-apple" aria-hidden="true"></i><span>Report on iPhone</span></a>
+            <a class="st-btn st-btn--signal" href="{% url 'civic_report' %}" data-magnetic><i class="bi bi-camera-fill" aria-hidden="true"></i><span>Report a problem</span></a>
+            <a class="st-btn st-btn--line" href="{% url 'civic_my_reports' %}" data-magnetic><i class="bi bi-list-check" aria-hidden="true"></i><span>My reports</span></a>
           </div>
+          <p class="st-civic-hero__note">Or use the app: <a href="{{ play_store_url }}" target="_blank" rel="noopener noreferrer">Android</a> &middot; <a href="{{ app_store_url }}" target="_blank" rel="noopener noreferrer">iPhone</a></p>
           <p class="st-civic-hero__note"><a href="#how">How a report works</a> &middot; <a href="#points">Civic points</a>{% if leaderboard %} &middot; <a href="#leaderboard">This month&rsquo;s leaders</a>{% endif %}</p>
         </header>
 

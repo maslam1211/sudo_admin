@@ -1,0 +1,152 @@
+{% extends "landing_base.html" %}
+{% load static custom_filters %}
+{% block title %}Report a problem · CivicSense · SudoTag{% endblock %}
+{% block description %}Report a vehicle blocking a road, gate or footpath. Free for everyone: sign in with your phone, add photos and the location, and SudoTag alerts the owner privately.{% endblock %}
+{% block extra_css %}<link href="{% landing_asset 'css/civic.css' %}" rel="stylesheet">{% endblock %}
+{% block body_class %}st-civic-app{% endblock %}
+{% block content %}
+    <span id="hero" class="st-anchor" aria-hidden="true"></span>
+    <section class="st-section st-page-first st-civic-flow" aria-labelledby="crTitle">
+      <div class="st-wrap st-civic-flow__wrap">
+        <nav class="st-civic-crumbs" aria-label="CivicSense">
+          <a href="{% url 'civic_sense' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> CivicSense</a>
+          <span class="st-civic-crumbs__right" id="crAccount"{% if not signed_in %} hidden{% endif %}>
+            <a href="{% url 'civic_my_reports' %}">My reports</a>
+            <button type="button" class="st-civic-linkbtn" id="crSignOut">Sign out{% if phone_last4 %} ••{{ phone_last4 }}{% endif %}</button>
+          </span>
+        </nav>
+
+        <header class="st-civic-flow__head">
+          <p class="st-kicker">CivicSense <span class="st-tagpill st-tagpill--live">Free</span></p>
+          <h1 id="crTitle">Report a problem</h1>
+          <p>Free for everyone. You don&rsquo;t need a SudoTag of your own.</p>
+        </header>
+
+        <div id="crApp"
+          data-signed-in="{{ signed_in|yesno:'1,0' }}"
+          data-terms="{{ terms_accepted|yesno:'1,0' }}"
+          data-terms-version="{{ terms_version }}"
+          data-max-photos="{{ max_photos }}"
+          data-next="{{ request.GET.next|default:'' }}"
+          data-url-send="{% url 'civic_web_otp_send' %}"
+          data-url-resend="{% url 'civic_web_otp_resend' %}"
+          data-url-verify="{% url 'civic_web_otp_verify' %}"
+          data-url-signout="{% url 'civic_web_sign_out' %}"
+          data-url-terms="{% url 'civic_web_terms' %}"
+          data-url-photo="{% url 'civic_web_photo' %}"
+          data-url-report="{% url 'civic_web_reports' %}"
+          data-url-my="{% url 'civic_my_reports' %}">
+
+          <!-- Step: sign in -->
+          <form class="st-civic-step st-glass" id="crSignIn" novalidate hidden>
+            <h2><i class="bi bi-phone" aria-hidden="true"></i> Sign in with your phone</h2>
+            <p class="st-civic-step__lead">We&rsquo;ll text you a code. Your number is never shown to the vehicle owner. If you use the SudoTag app, use the same number to see your reports there too.</p>
+            <div id="crPhoneRow">
+              <label class="st-civic-field" for="crPhone"><span>Mobile number</span>
+                <span class="st-civic-phone"><b aria-hidden="true">+91</b><input id="crPhone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile" required></span>
+              </label>
+              <button type="submit" class="st-btn st-btn--signal st-civic-wide" id="crSendBtn"><span>Send code</span></button>
+            </div>
+            <div id="crCodeRow" hidden>
+              <label class="st-civic-field" for="crCode"><span>Code sent to <b id="crCodeTo"></b></span>
+                <input id="crCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Enter the code" class="st-civic-code">
+              </label>
+              <button type="button" class="st-btn st-btn--signal st-civic-wide" id="crVerifyBtn"><span>Verify and continue</span></button>
+              <p class="st-civic-step__row"><button type="button" class="st-civic-linkbtn" id="crResend">Resend code</button> &middot; <button type="button" class="st-civic-linkbtn" id="crChangeNumber">Change number</button></p>
+            </div>
+            <p class="st-civic-error" id="crSignInError" role="alert"></p>
+          </form>
+
+          <!-- Step: terms -->
+          <form class="st-civic-step st-glass" id="crTerms" novalidate hidden>
+            <h2><i class="bi bi-shield-check" aria-hidden="true"></i> Before your first report</h2>
+            <ul class="st-civic-rules">
+              <li>Report only real problems you can see right now, with your own photos.</li>
+              <li>Photograph the vehicle and the problem. Avoid faces and people where you can.</li>
+              <li>Don&rsquo;t use CivicSense to harass anyone, or to settle personal disputes.</li>
+              <li>Owners are told what was reported, never who reported it.</li>
+              <li>False or abusive reports can be closed, and points taken back.</li>
+            </ul>
+            <label class="st-civic-check"><input type="checkbox" id="crTermsCheck"> <span>I agree to these CivicSense rules and the SudoTag <a href="{% url 'terms' %}" target="_blank" rel="noopener">Terms</a> and <a href="{% url 'privacy' %}" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
+            <button type="submit" class="st-btn st-btn--signal st-civic-wide" id="crTermsBtn" disabled><span>Agree and continue</span></button>
+            <p class="st-civic-error" id="crTermsError" role="alert"></p>
+          </form>
+
+          <!-- Step: report -->
+          <form class="st-civic-step st-civic-form" id="crForm" novalidate hidden>
+            <fieldset class="st-civic-block st-glass">
+              <legend><span class="st-civic-num">1</span> What&rsquo;s the problem?</legend>
+              <div class="st-civic-cats" role="radiogroup" aria-label="Problem type">
+                {% for key, label, desc, icon in issue_types %}
+                <label class="st-civic-cat{% if key == 'emergency_access' %} st-civic-cat--urgent{% endif %}">
+                  <input type="radio" name="category" value="{{ key }}">
+                  <i class="bi bi-{{ icon }}" aria-hidden="true"></i>
+                  <span><b>{{ label }}</b><small>{{ desc }}</small></span>
+                </label>
+                {% endfor %}
+              </div>
+            </fieldset>
+
+            <fieldset class="st-civic-block st-glass">
+              <legend><span class="st-civic-num">2</span> Photos of the vehicle</legend>
+              <p class="st-civic-hint">Up to {{ max_photos }} photos. Show the vehicle and what it&rsquo;s blocking; the number plate helps. Each photo gets a date and time stamp.</p>
+              <div class="st-civic-addrow" id="crAddRow">
+                <label class="st-civic-addbtn st-civic-addbtn--camera">
+                  <input type="file" id="crCameraInput" accept="image/*" capture="environment">
+                  <i class="bi bi-camera-fill" aria-hidden="true"></i><span>Take photo</span>
+                </label>
+                <label class="st-civic-addbtn">
+                  <input type="file" id="crGalleryInput" accept="image/*" multiple>
+                  <i class="bi bi-images" aria-hidden="true"></i><span>From gallery</span>
+                </label>
+              </div>
+              <div class="st-civic-photos" id="crPhotos"></div>
+            </fieldset>
+
+            <fieldset class="st-civic-block st-glass">
+              <legend><span class="st-civic-num">3</span> Where is it?</legend>
+              <button type="button" class="st-btn st-btn--line st-civic-wide" id="crLocateBtn"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i><span>Use my current location</span></button>
+              <p class="st-civic-loc" id="crLocation" hidden></p>
+              <div class="st-civic-grid2">
+                <label class="st-civic-field" for="crAddress"><span>Address <small>(optional)</small></span>
+                  <input id="crAddress" maxlength="{{ max_address }}" autocomplete="street-address" placeholder="Street, area">
+                </label>
+                <label class="st-civic-field" for="crLandmark"><span>Landmark <small>(optional)</small></span>
+                  <input id="crLandmark" maxlength="{{ max_landmark }}" placeholder="Near…">
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset class="st-civic-block st-glass">
+              <legend><span class="st-civic-num">4</span> Details</legend>
+              <label class="st-civic-field" for="crPlate"><span>Vehicle number <small>(optional, alerts the owner if they use SudoTag)</small></span>
+                <input id="crPlate" maxlength="13" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KL07CD1234" class="st-civic-plate">
+              </label>
+              <label class="st-civic-field" for="crDesc"><span>What&rsquo;s happening? <small>(optional)</small></span>
+                <textarea id="crDesc" rows="3" maxlength="{{ max_description }}" placeholder="e.g. Parked across our gate since 9 am"></textarea>
+              </label>
+            </fieldset>
+
+            <div class="st-civic-submit">
+              <p class="st-civic-error" id="crFormError" role="alert"></p>
+              <button type="submit" class="st-btn st-btn--signal st-btn--lg st-civic-wide" id="crSubmit"><i class="bi bi-send-fill" aria-hidden="true"></i><span>Send report</span></button>
+              <small>Up to {{ reports_per_day }} reports a day. The owner never sees who reported.</small>
+            </div>
+          </form>
+
+          <!-- Step: done -->
+          <div class="st-civic-step st-civic-done st-glass" id="crDone" hidden>
+            <span class="st-civic-done__icon" aria-hidden="true"><i class="bi bi-check2"></i></span>
+            <h2>Report sent</h2>
+            <p>Reference <b class="st-mono" id="crDoneId"></b></p>
+            <p class="st-civic-step__lead">SudoTag will review it. If the vehicle is on SudoTag, the owner has been alerted privately. You&rsquo;ll earn points when it&rsquo;s verified.</p>
+            <div class="st-civic-done__cta">
+              <a class="st-btn st-btn--signal" href="{% url 'civic_my_reports' %}"><span>See my reports</span></a>
+              <button type="button" class="st-btn st-btn--line" id="crAnother"><span>Report another</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+{% endblock %}
+{% block extra_js %}<script src="{% landing_asset 'js/civic-report.js' %}" defer></script>{% endblock %}

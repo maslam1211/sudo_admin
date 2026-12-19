@@ -21,6 +21,11 @@
   .gq-option:has(input:checked) .gq-option-icon { background: var(--st-orange); color: var(--st-void); }
   .gq-option strong { display: block; font-size: .92rem; }
   .gq-option small { color: var(--st-muted); font-size: .78rem; line-height: 1.35; display: block; margin-top: .1rem; }
+  .gq-theme { margin-top: .9rem; }
+  .gq-theme-label { font-size: .8rem; font-weight: 600; color: var(--st-ink-2); margin-bottom: .4rem; }
+  .gq-swatch { width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0; border: 1.5px solid var(--st-line-hi); display: grid; place-items: center; }
+  .gq-swatch.is-light { background: #fff; color: #F4561C; }
+  .gq-swatch.is-dark { background: #000; color: #F4561C; border-color: #000; }
 
   .gq-designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .75rem; margin-top: .9rem; }
   .gq-design { position: relative; border: 1.5px solid var(--st-line-hi); border-radius: var(--st-r); overflow: hidden; background: var(--st-surface); cursor: pointer; transition: all .15s ease; }
@@ -161,6 +166,22 @@
           <span class="gq-option-icon"><i class="fas fa-palette"></i></span>
           <span><strong>Custom design</strong><small>Upload your artwork and drag where the QR goes.</small></span>
         </label>
+      </div>
+
+      <div class="gq-theme" id="themePanel">
+        <div class="gq-theme-label">Colour</div>
+        <div class="gq-options">
+          <label class="gq-option">
+            <input type="radio" name="theme" value="light" checked>
+            <span class="gq-swatch is-light"><i class="fas fa-sun"></i></span>
+            <span><strong>Light</strong><small>White sticker, black QR.</small></span>
+          </label>
+          <label class="gq-option">
+            <input type="radio" name="theme" value="dark">
+            <span class="gq-swatch is-dark"><i class="fas fa-moon"></i></span>
+            <span><strong>Dark</strong><small>Black sticker, white dotted QR with logo.</small></span>
+          </label>
+        </div>
       </div>
 
       <div id="customDesignPanel" hidden>
@@ -468,6 +489,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const STANDARD = {
         user: { img: "{% static 'images/car.png' %}", facts: [['Print size', '100 × 50 mm'], ['QR placement', 'Inside the orange brackets']] },
+        user_dark: { img: "{% static 'images/car_dark.png' %}", facts: [['Print size', '100 × 51.7 mm'], ['QR placement', 'Inside the orange brackets'], ['Colour', 'Dark']] },
         multipurpose: { img: "{% static 'images/multipurpose_qr.png' %}", facts: [['Print size', '80 × 80 mm'], ['QR placement', 'Centred in the white frame']] },
     };
     const PURPOSE_LABEL = { user: 'Vehicle sticker', multipurpose: 'Smart Tag' };
@@ -498,6 +520,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const qrType = () => form.querySelector('[name=qr_type]:checked').value;
     const designMode = () => form.querySelector('[name=design_mode]:checked').value;
+    const theme = () => form.querySelector('[name=theme]:checked').value;
     const esc = t => { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; };
     const mm = v => (Math.round(v * 10) / 10).toString();
 
@@ -548,6 +571,10 @@ document.addEventListener('DOMContentLoaded', function() {
     function updatePreview() {
         const custom = designMode() === 'custom';
         document.getElementById('customDesignPanel').hidden = !custom;
+        // Light/dark only exists for the standard vehicle sticker.
+        const themed = !custom && qrType() === 'user';
+        document.getElementById('themePanel').hidden = !themed;
+        form.querySelectorAll('[name=theme]').forEach(r => r.disabled = !themed);
         const art = document.getElementById('previewArt');
         const img = document.getElementById('previewImg');
         art.querySelectorAll('.gq-preview-qr').forEach(el => el.remove());
@@ -567,14 +594,15 @@ document.addEventListener('DOMContentLoaded', function() {
             facts.innerHTML = '<dt>Print size</dt><dd>' + mm(d.width_mm) + ' × ' + mm(d.width_mm * ratio) + ' mm</dd>' +
                 '<dt>QR size</dt><dd>' + mm(d.box.size * d.width_mm) + ' mm</dd><dt>White backing</dt><dd>' + (d.white_backing ? 'On' : 'Off') + '</dd>';
         } else {
-            const std = STANDARD[qrType()];
+            const dark = themed && theme() === 'dark';
+            const std = STANDARD[dark ? 'user_dark' : qrType()];
             img.src = std.img;
-            label.textContent = custom ? 'Pick a design' : 'Standard';
+            label.textContent = custom ? 'Pick a design' : (dark ? 'Standard · Dark' : 'Standard');
             facts.innerHTML = custom ? '<dt>Design</dt><dd>Not chosen yet</dd>' : std.facts.map(f => '<dt>' + f[0] + '</dt><dd>' + f[1] + '</dd>').join('');
         }
     }
 
-    form.querySelectorAll('[name=qr_type], [name=design_mode]').forEach(r => r.addEventListener('change', () => { renderDesigns(); updatePreview(); }));
+    form.querySelectorAll('[name=qr_type], [name=design_mode], [name=theme]').forEach(r => r.addEventListener('change', () => { renderDesigns(); updatePreview(); }));
     form.addEventListener('submit', e => {
         syncCount();
         if (designMode() === 'custom' && !document.getElementById('designIdInput').value) {

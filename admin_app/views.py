@@ -55,6 +55,7 @@ from .vehicle_lost_mode import (
 from .msg91_vehicle_sms import send_vehicle_issue_sms
 from .ad_image_rules import rules_for_browser, validate_ad_image
 from . import qr_designs
+from . import dark_sticker
 from .family_assignment import (
     effective_contact_display_name,
     effective_contact_number,
@@ -413,6 +414,11 @@ def _standard_vehicle_png(qr_id, base_domain, template_img, qr_size, qr_x, qr_y)
     return base64.b64encode(buffer.getvalue()).decode('utf-8')
 
 
+def short_scan_redirect(request, qr_id):
+    """/Q<id> (printed on dark stickers) opens the normal vehicle scan page."""
+    return redirect('check_id_enabled', qr_id=qr_id)
+
+
 def custom_404(request, exception):
     """
     Custom 404 handler that returns appropriate error responses.
@@ -712,6 +718,16 @@ def _firestore_count(query):
     return int(result[0][0].value) if result and result[0] else 0
 
 
+def _real_qr_counts():
+    """(total, active) QR counts from Firestore, excluding call-bridge documents."""
+    qr_ref = db.collection('qrcodes')
+    assigned_q = qr_ref.where(filter=FieldFilter('isAssigned', '==', True))
+    bridge_filter = FieldFilter('purpose', '==', MULTIPURPOSE_CALL_BRIDGE_PURPOSE)
+    total_qr = _firestore_count(qr_ref) - _firestore_count(qr_ref.where(filter=bridge_filter))
+    active_qr = _firestore_count(assigned_q) - _firestore_count(assigned_q.where(filter=bridge_filter))
+    return total_qr, active_qr
+
+
 def dashboard(request):
     if not request.session.get('admin'):
         return redirect('admin_login')
@@ -875,11 +891,7 @@ def dashboard(request):
     
     # QR Codes: exact counts, excluding internal call-bridge documents.
     try:
-        qr_ref = db.collection('qrcodes')
-        assigned_q = qr_ref.where(filter=FieldFilter('isAssigned', '==', True))
-        bridge_filter = FieldFilter('purpose', '==', MULTIPURPOSE_CALL_BRIDGE_PURPOSE)
-        total_qr = _firestore_count(qr_ref) - _firestore_count(qr_ref.where(filter=bridge_filter))
-        active_qr = _firestore_count(assigned_q) - _firestore_count(assigned_q.where(filter=bridge_filter))
+        total_qr, active_qr = _real_qr_counts()
         inactive_qr = total_qr - active_qr
     except Exception:
         logger.exception('dashboard QR count failed')
@@ -1203,6 +1215,8 @@ def generate_qr(request):
         
         if qr_type == 'user':
             count = max(1, min(int(request.POST.get('count', 1) or 1), 100))
+            # Standard design comes in light (car.png) or dark (car_dark.png).
+            theme = dark_sticker.normalize_theme(request.POST.get('theme')) if design is None else None
             batch = db.batch()  # Firestore batch
             template_path = os.path.join(settings.BASE_DIR, 'admin_app', 'static', 'images', 'car.png')
             
@@ -1212,7 +1226,7 @@ def generate_qr(request):
                     error=f'Template image not found at: {template_path}',
                 ))
             
-            if design is None:
+            if design is None and theme == 'light':
                 template_img = _load_sticker_template(template_path)
                 qr_size, qr_x, qr_y = _get_fasttag_qr_layout(template_img)
             
@@ -1223,6 +1237,8 @@ def generate_qr(request):
                     
                     if design is not None:
                         qr_code_base64 = _custom_png(f"{base_domain}/admin/send-notification/{qr_id}/")
+                    elif theme == 'dark':
+                        qr_code_base64 = base64.b64encode(dark_sticker.png_bytes(qr_id)).decode('utf-8')
                     else:
                         qr_code_base64 = _standard_vehicle_png(qr_id, base_domain, template_img, qr_size, qr_x, qr_y)
                     
@@ -1238,6 +1254,8 @@ def generate_qr(request):
                     }
                     if design is not None:
                         qr_data_firestore['designId'] = design['id']
+                    else:
+                        qr_data_firestore['stickerTheme'] = theme
                     batch.set(qr_doc_ref, qr_data_firestore)
                     
                     # Add to response
@@ -1249,6 +1267,8 @@ def generate_qr(request):
                     }
                     if design is not None:
                         entry.update({'print_mm': design_print_mm, 'title': design['name']})
+                    elif theme == 'dark':
+                        entry.update({'print_mm': dark_sticker.print_size_mm(), 'title': 'Dark theme'})
                     qr_data.append(entry)
                 except Exception as e:
                     # Log error but continue
@@ -6609,17 +6629,66 @@ import qrcode
 import base64
 from io import BytesIO
 
-@require_POST
-def set_active_tag_extra(request):
-    """Save the extra number added to the shown active-tag count."""
+ACTIVE_TAG_EXTRA_MAX = 10_000_000
+
+
+def active_qr_count(request):
+    """Page to view and manually change the shown Active QRs count."""
     if not request.session.get('admin'):
         messages.error(request, 'Admin access required')
         return redirect('admin_login')
     from .models import ActiveTagDisplay
-    raw = (request.POST.get('extra') or '').strip()
-    if not raw.isdigit() or int(raw) > 10_000_000:
-        messages.error(request, 'Enter a whole number from 0 to 10,000,000.')
-        return redirect('dashboard')
+    try:
+        _, real = _real_qr_counts()
+        count_error = ''
+    except Exception:
+        logger.exception('active QR count page: real count failed')
+        real, count_error = None, 'Could not read the real count from Firestore right now.'
+    row = ActiveTagDisplay.objects.filter(pk=1).first()
+    extra = row.extra if row else ActiveTagDisplay.DEFAULT_EXTRA
+    return render(request, 'active_qr_count.html', {
+        'real': real,
+        'extra': extra,
+        'shown': (real or 0) + extra,
+        'row': row,
+        'count_error': count_error,
+        'extra_max': ACTIVE_TAG_EXTRA_MAX,
+    })
+
+
+@require_POST
+def set_active_tag_extra(request):
+    """Save the extra number added to the shown active-tag count.
+
+    Accepts either `extra` (number to add) or `total` (the number to show;
+    extra becomes total - real count).
+    """
+    if not request.session.get('admin'):
+        messages.error(request, 'Admin access required')
+        return redirect('admin_login')
+    from .models import ActiveTagDisplay
+    back = 'active_qr_count'
+    raw_total = (request.POST.get('total') or '').strip()
+    if raw_total:
+        if not raw_total.isdigit():
+            messages.error(request, 'Enter the total as a whole number.')
+            return redirect(back)
+        try:
+            _, real = _real_qr_counts()
+        except Exception:
+            logger.exception('active tag total: real count failed')
+            messages.error(request, 'Could not read the real count. Nothing was changed; try again.')
+            return redirect(back)
+        total = int(raw_total)
+        if total < real:
+            messages.error(request, f'The total cannot be below the real count ({real:,}).')
+            return redirect(back)
+        raw = str(total - real)
+    else:
+        raw = (request.POST.get('extra') or '').strip()
+    if not raw.isdigit() or int(raw) > ACTIVE_TAG_EXTRA_MAX:
+        messages.error(request, f'The extra must be a whole number from 0 to {ACTIVE_TAG_EXTRA_MAX:,}.')
+        return redirect(back)
     extra = int(raw)
     who = str(request.session.get('admin_email') or request.session.get('admin') or '')
     # The app reads this doc live (appConfig is publicly readable, server-written only).
@@ -6629,11 +6698,11 @@ def set_active_tag_extra(request):
     except Exception:
         logger.exception('active tag display Firestore write failed')
         messages.error(request, 'Could not update the app. Nothing was changed; try again.')
-        return redirect('dashboard')
+        return redirect(back)
     ActiveTagDisplay.objects.update_or_create(pk=1, defaults={'extra': extra, 'updated_by': who})
     logger.info('active tag display extra set to %s by %s', extra, who)
     messages.success(request, f'Active QRs now shows the real count + {extra:,} in the admin panel and the app.')
-    return redirect('dashboard')
+    return redirect(back)
 
 
 def manage_qrs(request):
@@ -7121,6 +7190,18 @@ def regenerate_qr(request, qr_id):
             messages.error(request, 'QR code not found')
             return redirect('manage_qrs')
         
+        # Light or dark: ?theme= wins, else the theme saved when it was generated.
+        theme = dark_sticker.normalize_theme(
+            request.GET.get('theme') or (qr_doc.to_dict() or {}).get('stickerTheme')
+        )
+        if theme == 'dark':
+            response = HttpResponse(
+                dark_sticker.png_bytes(qr_id),
+                content_type='image/png',
+            )
+            response['Content-Disposition'] = f'attachment; filename="qr_{qr_id}_dark.png"'
+            return response
+
         # Generate the same QR code again
         qr = qrcode.QRCode(
             version=3,

@@ -1,0 +1,110 @@
+{% extends "landing_base.html" %}
+{% load static custom_filters tz %}
+{% block title %}My reports · CivicSense · SudoTag{% endblock %}
+{% block description %}Your CivicSense reports and their status.{% endblock %}
+{% block extra_css %}<link href="{% landing_asset 'css/civic.css' %}" rel="stylesheet">{% endblock %}
+{% block body_class %}st-civic-app{% endblock %}
+{% block content %}
+    <span id="hero" class="st-anchor" aria-hidden="true"></span>
+    <section class="st-section st-page-first st-civic-flow" aria-labelledby="mrTitle">
+      <div class="st-wrap st-civic-flow__wrap">
+        <nav class="st-civic-crumbs" aria-label="CivicSense">
+          <a href="{% url 'civic_sense' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> CivicSense</a>
+          <span class="st-civic-crumbs__right">
+            <button type="button" class="st-civic-linkbtn" id="mrSignOut" data-url="{% url 'civic_web_sign_out' %}" data-after="{% url 'civic_report' %}">Sign out{% if phone_last4 %} ••{{ phone_last4 }}{% endif %}</button>
+          </span>
+        </nav>
+
+        <header class="st-civic-flow__head st-civic-flow__head--row">
+          <div>
+            <p class="st-kicker">CivicSense</p>
+            <h1 id="mrTitle">My reports</h1>
+          </div>
+          <a class="st-btn st-btn--signal" href="{% url 'civic_report' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i><span>New report</span></a>
+        </header>
+
+        {% if points %}
+        <div class="st-civic-mypoints st-glass">
+          <i class="bi bi-award-fill" aria-hidden="true"></i>
+          <span><b class="st-mono">{{ points.total }}</b> civic points &middot; {{ points.level_name }}</span>
+        </div>
+        {% endif %}
+
+        {% if load_failed %}
+        <p class="st-civic-empty st-glass"><i class="bi bi-wifi-off" aria-hidden="true"></i> Couldn&rsquo;t load your reports. Please refresh in a moment.</p>
+        {% elif not reports %}
+        <p class="st-civic-empty st-glass"><i class="bi bi-inbox" aria-hidden="true"></i> No reports yet. When you send one, you can follow it here.</p>
+        {% else %}
+        {% timezone "Asia/Kolkata" %}
+        <ol class="st-civic-myreports">
+          {% for r in reports %}
+          <li class="st-civic-myreport st-glass" id="r-{{ r.doc_id }}">
+            <div class="st-civic-myreport__top">
+              <span class="st-civic-status st-civic-status--{{ r.status }}">{{ r.status_label }}</span>
+              <span class="st-mono st-civic-myreport__id">{{ r.report_id }}</span>
+            </div>
+            <h2>{{ r.category_label }}{% if r.plate %} <span class="st-mono st-civic-myreport__plate">{{ r.plate }}</span>{% endif %}</h2>
+            <p class="st-civic-myreport__meta">
+              {% if r.created_at %}<time datetime="{{ r.created_at|date:'c' }}">{{ r.created_at|date:'j M Y, g:i A' }}</time>{% endif %}
+              {% if r.address or r.landmark %} &middot; {{ r.address }}{% if r.address and r.landmark %}, {% endif %}{{ r.landmark }}{% endif %}
+            </p>
+            {% if r.description %}<p class="st-civic-myreport__desc">{{ r.description }}</p>{% endif %}
+            {% if r.resolution_note %}<p class="st-civic-myreport__note"><i class="bi bi-chat-left-text" aria-hidden="true"></i> {{ r.resolution_note }}</p>{% endif %}
+            {% if r.photo_indexes %}
+            <div class="st-civic-myreport__photos">
+              {% for i in r.photo_indexes %}
+              <a href="{% url 'civic_web_report_photo' r.doc_id i %}" target="_blank" rel="noopener"><img src="{% url 'civic_web_report_photo' r.doc_id i %}" alt="Photo {{ forloop.counter }}" loading="lazy"></a>
+              {% endfor %}
+            </div>
+            {% endif %}
+            {% if r.timeline %}
+            <details class="st-civic-timeline">
+              <summary>History</summary>
+              <ol>
+                {% for step in r.timeline %}
+                <li><b>{{ step.label }}</b>{% if step.at %} <time datetime="{{ step.at|date:'c' }}">{{ step.at|date:'j M, g:i A' }}</time>{% endif %}{% if step.note %}<span>{{ step.note }}</span>{% endif %}</li>
+                {% endfor %}
+              </ol>
+            </details>
+            {% endif %}
+            {% if r.can_withdraw %}
+            <button type="button" class="st-civic-linkbtn st-civic-withdraw" data-url="{% url 'civic_web_withdraw' r.doc_id %}">Withdraw report</button>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ol>
+        {% endtimezone %}
+        {% endif %}
+      </div>
+    </section>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+  function csrf() {
+    var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function post(url) {
+    return fetch(url, { method: 'POST', credentials: 'same-origin',
+      headers: { 'X-CSRFToken': csrf(), 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok || d.ok === false) throw new Error(d.message || 'Something went wrong. Please try again.');
+        return d;
+      }); });
+  }
+  document.querySelectorAll('.st-civic-withdraw').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (!window.confirm('Withdraw this report? This can’t be undone.')) return;
+      btn.disabled = true;
+      post(btn.dataset.url).then(function () { window.location.reload(); })
+        .catch(function (e) { btn.disabled = false; window.alert(e.message); });
+    });
+  });
+  var so = document.getElementById('mrSignOut');
+  if (so) so.addEventListener('click', function () {
+    post(so.dataset.url).catch(function () {}).then(function () { window.location.href = so.dataset.after; });
+  });
+})();
+</script>
+{% endblock %}

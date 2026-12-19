@@ -57,3 +57,40 @@ class ActiveTagDisplayTests(TestCase):
     def test_get_not_allowed(self):
         self._login()
         self.assertEqual(self.client.get(self.url).status_code, 405)
+
+
+class ActiveQrCountPageTests(TestCase):
+    page = reverse('active_qr_count')
+    url = reverse('set_active_tag_extra')
+
+    def setUp(self):
+        for target, value in (('admin_app.views.db', None), ('admin_app.views._real_qr_counts', (500, 40))):
+            patcher = mock.patch(target, return_value=value) if value else mock.patch(target)
+            self.addCleanup(patcher.stop)
+            patcher.start()
+        session = self.client.session
+        session['admin'] = True
+        session.save()
+
+    def test_page_shows_real_extra_and_total(self):
+        ActiveTagDisplay.objects.create(pk=1, extra=60)
+        r = self.client.get(self.page)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual((r.context['real'], r.context['extra'], r.context['shown']), (40, 60, 100))
+
+    def test_page_requires_admin(self):
+        self.client.session.flush()
+        self.client.logout()
+        self.assertEqual(self.client.get(self.page).status_code, 302)
+
+    def test_save_redirects_to_page(self):
+        r = self.client.post(self.url, {'extra': '5'})
+        self.assertRedirects(r, self.page, fetch_redirect_response=False)
+
+    def test_total_sets_extra_to_difference(self):
+        self.client.post(self.url, {'total': '250'})
+        self.assertEqual(ActiveTagDisplay.current_extra(), 210)
+
+    def test_total_below_real_rejected(self):
+        self.client.post(self.url, {'total': '10'})
+        self.assertEqual(ActiveTagDisplay.current_extra(), DEFAULT)
