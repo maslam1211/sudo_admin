@@ -55,6 +55,7 @@ from .vehicle_lost_mode import (
 from .msg91_vehicle_sms import send_vehicle_issue_sms
 from .ad_image_rules import rules_for_browser, validate_ad_image
 from . import qr_designs
+from . import dark_sticker
 from .family_assignment import (
     effective_contact_display_name,
     effective_contact_number,
@@ -411,6 +412,11 @@ def _standard_vehicle_png(qr_id, base_domain, template_img, qr_size, qr_x, qr_y)
     buffer = BytesIO()
     final_img.save(buffer, format="PNG", dpi=(_STICKER_PRINT_DPI, _STICKER_PRINT_DPI))
     return base64.b64encode(buffer.getvalue()).decode('utf-8')
+
+
+def short_scan_redirect(request, qr_id):
+    """/Q<id> (printed on dark stickers) opens the normal vehicle scan page."""
+    return redirect('check_id_enabled', qr_id=qr_id)
 
 
 def custom_404(request, exception):
@@ -1244,6 +1250,8 @@ def generate_qr(request):
         
         if qr_type == 'user':
             count = max(1, min(int(request.POST.get('count', 1) or 1), 100))
+            # Standard design comes in light (car.png) or dark (car_dark.png).
+            theme = dark_sticker.normalize_theme(request.POST.get('theme')) if design is None else None
             batch = db.batch()  # Firestore batch
             template_path = os.path.join(settings.BASE_DIR, 'admin_app', 'static', 'images', 'car.png')
             
@@ -1253,7 +1261,7 @@ def generate_qr(request):
                     error=f'Template image not found at: {template_path}',
                 ))
             
-            if design is None:
+            if design is None and theme == 'light':
                 template_img = _load_sticker_template(template_path)
                 qr_size, qr_x, qr_y = _get_fasttag_qr_layout(template_img)
             
@@ -1264,6 +1272,8 @@ def generate_qr(request):
                     
                     if design is not None:
                         qr_code_base64 = _custom_png(f"{base_domain}/admin/send-notification/{qr_id}/")
+                    elif theme == 'dark':
+                        qr_code_base64 = base64.b64encode(dark_sticker.png_bytes(qr_id)).decode('utf-8')
                     else:
                         qr_code_base64 = _standard_vehicle_png(qr_id, base_domain, template_img, qr_size, qr_x, qr_y)
                     
@@ -1279,6 +1289,8 @@ def generate_qr(request):
                     }
                     if design is not None:
                         qr_data_firestore['designId'] = design['id']
+                    else:
+                        qr_data_firestore['stickerTheme'] = theme
                     batch.set(qr_doc_ref, qr_data_firestore)
                     
                     # Add to response
@@ -1290,6 +1302,8 @@ def generate_qr(request):
                     }
                     if design is not None:
                         entry.update({'print_mm': design_print_mm, 'title': design['name']})
+                    elif theme == 'dark':
+                        entry.update({'print_mm': dark_sticker.print_size_mm(), 'title': 'Dark theme'})
                     qr_data.append(entry)
                 except Exception as e:
                     # Log error but continue
@@ -7211,6 +7225,18 @@ def regenerate_qr(request, qr_id):
             messages.error(request, 'QR code not found')
             return redirect('manage_qrs')
         
+        # Light or dark: ?theme= wins, else the theme saved when it was generated.
+        theme = dark_sticker.normalize_theme(
+            request.GET.get('theme') or (qr_doc.to_dict() or {}).get('stickerTheme')
+        )
+        if theme == 'dark':
+            response = HttpResponse(
+                dark_sticker.png_bytes(qr_id),
+                content_type='image/png',
+            )
+            response['Content-Disposition'] = f'attachment; filename="qr_{qr_id}_dark.png"'
+            return response
+
         # Generate the same QR code again
         qr = qrcode.QRCode(
             version=3,
