@@ -15,11 +15,14 @@
 {% endblock %}
 {% block scripts %}
 <script>
-  // Submit as soon as 6 digits are typed or pasted.
+  // Submit once 6 digits have sat still, so a wrong digit can be corrected
+  // before it is sent and counted as a failed try.
   const i = document.querySelector('[name=code]');
+  let wait;
   i.addEventListener('input', () => {
     i.value = i.value.replace(/\D/g, '').slice(0, 6);
-    if (i.value.length === 6) i.form.requestSubmit();
+    clearTimeout(wait);
+    if (i.value.length === 6) wait = setTimeout(() => i.form.requestSubmit(), 700);
   });
 </script>
 {% endblock %}

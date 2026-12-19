@@ -298,6 +298,8 @@
                                name="email" 
                                class="form-control" 
                                placeholder="Enter your email"
+                               value="{{ email|default:'' }}"
+                               autocomplete="username"
                                required 
                                autofocus>
                     </div>
@@ -312,6 +314,7 @@
                                name="password" 
                                class="form-control" 
                                placeholder="Enter your password"
+                               autocomplete="current-password"
                                required>
                     </div>
                 </div>

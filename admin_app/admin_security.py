@@ -144,7 +144,28 @@ def hash_password(password: str) -> str:
 
 
 def password_ok(password: str, encoded: str) -> bool:
-    return bool(password and encoded) and check_password(password, encoded)
+    """True when `password` matches the stored hash.
+
+    A paste often carries a space or newline. Passwords are not allowed to
+    start or end with a space, so try the trimmed value before calling it wrong.
+    """
+    password = password or ''
+    if not password or not encoded:
+        return False
+    try:
+        if check_password(password, encoded):
+            return True
+    except Exception:
+        logger.exception('admin password check failed')
+        return False
+    trimmed = password.strip()
+    if trimmed == password:
+        return False
+    try:
+        return check_password(trimmed, encoded)
+    except Exception:
+        logger.exception('admin password check failed')
+        return False
 
 
 # ─── Lockouts (Django cache) ────────────────────────────────────────────────
@@ -295,20 +316,28 @@ def get_pending(request) -> Optional[dict]:
     return p
 
 
+def _session_stamp(value) -> Optional[float]:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def session_expired(session, now: Optional[float] = None) -> Optional[str]:
     """Reason text when an admin session is too old or idle, else None.
-    Sessions without timestamps (older sign-ins) get them now."""
+    Sessions without timestamps (older sign-ins) get them now. A broken
+    timestamp is replaced, so one bad value cannot take the whole panel down."""
     if not session.get('admin'):
         return None
     now = time.time() if now is None else now
-    login_at = session.get('admin_login_at')
-    last = session.get('admin_last_seen')
+    login_at = _session_stamp(session.get('admin_login_at'))
+    last = _session_stamp(session.get('admin_last_seen'))
     if login_at is None or last is None:
-        session['admin_login_at'] = login_at or now
+        session['admin_login_at'] = now
         session['admin_last_seen'] = now
         return None
-    if now - float(login_at) > MAX_SESSION_SECONDS:
+    if now - login_at > MAX_SESSION_SECONDS:
         return 'For security you were signed out after 12 hours. Please sign in again.'
-    if now - float(last) > IDLE_SECONDS:
+    if now - last > IDLE_SECONDS:
         return 'You were signed out after 30 minutes without activity. Please sign in again.'
     return None

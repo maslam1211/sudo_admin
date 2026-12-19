@@ -486,6 +486,63 @@ def _is_admin_role_id(role_id):
         return str(role_id).strip() == '1'
 
 
+def _collect_user_docs(seen_doc_ids, docs, stream):
+    for doc in stream:
+        if doc.id not in seen_doc_ids:
+            seen_doc_ids.add(doc.id)
+            docs.append(doc)
+
+
+def _pick_login_user(docs, email_lower, email_raw):
+    """Prefer an admin when more than one profile shares the email."""
+    matches = []
+    for user in docs:
+        user_data = user.to_dict() or {}
+        stored_email = (user_data.get('emailAddress') or '').strip()
+        if stored_email.casefold() == email_lower:
+            matches.append((user, user_data, stored_email or email_raw))
+    for match in matches:
+        if _is_admin_role_id(match[1].get('roleId')):
+            return match
+    return matches[0] if matches else None
+
+
+def _find_login_user(db, email_raw):
+    """Find the profile for this email.
+
+    Firestore equality is case-sensitive, so Boss@SudoTag.com does not match
+    a query for boss@sudotag.com. Exact queries run first. If they miss, admin
+    profiles (a small set) are compared ignoring case.
+    """
+    email_raw = (email_raw or '').strip()
+    email_lower = email_raw.casefold()
+    seen_doc_ids = set()
+    docs = []
+    variants = []
+    for value in (email_raw, email_lower):
+        if value and value not in variants:
+            variants.append(value)
+    for value in variants:
+        _collect_user_docs(
+            seen_doc_ids,
+            docs,
+            db.collection('users').where(filter=FieldFilter('emailAddress', '==', value)).stream(),
+        )
+    match = _pick_login_user(docs, email_lower, email_raw)
+    if match:
+        return match
+    for role in (1, '1', 1.0):
+        try:
+            _collect_user_docs(
+                seen_doc_ids,
+                docs,
+                db.collection('users').where(filter=FieldFilter('roleId', '==', role)).stream(),
+            )
+        except Exception:
+            logger.exception('admin login role lookup failed for role %r', role)
+    return _pick_login_user(docs, email_lower, email_raw)
+
+
 @ensure_csrf_cookie
 def admin_login(request):
     from . import admin_security as sec
@@ -495,12 +552,13 @@ def admin_login(request):
 
     # No SMS step: the authenticator code on the admin's iPhone (next step)
     # is the second factor. The page's old OTP gate stays hidden.
-    login_ctx = {'otp_verified': True}
+    login_ctx = {'otp_verified': True, 'email': ''}
 
     if request.method == 'POST':
         email_raw = (request.POST.get('email') or '').strip()
-        email_lower = email_raw.lower()
+        email_lower = email_raw.casefold()
         password = request.POST.get('password') or ''
+        login_ctx['email'] = email_raw
         lock_id = f'{email_lower}|{sec.client_ip(request)}'
         try:
             sec.check_not_locked('password', lock_id)
@@ -517,32 +575,9 @@ def admin_login(request):
                 messages.error(request, 'Too many wrong tries. Sign-in is locked for 15 minutes.')
             return render(request, 'login.html', login_ctx)
 
-        # Fetch user data from Firebase (Firestore string match is case-sensitive; try common variants)
+        # Fetch user data from Firebase (Firestore string match is case-sensitive)
         try:
-            query_values = []
-            if email_raw:
-                query_values.append(email_raw)
-            if email_lower and email_lower not in query_values:
-                query_values.append(email_lower)
-
-            seen_doc_ids = set()
-            user_docs = []
-            for qv in query_values:
-                stream = db.collection('users').where(
-                    filter=FieldFilter('emailAddress', '==', qv)
-                ).stream()
-                for doc in stream:
-                    if doc.id not in seen_doc_ids:
-                        seen_doc_ids.add(doc.id)
-                        user_docs.append(doc)
-
-            match = None
-            for user in user_docs:
-                user_data = user.to_dict() or {}
-                stored_email = (user_data.get('emailAddress') or '').strip()
-                if stored_email.lower() == email_lower:
-                    match = (user, user_data, stored_email or email_raw)
-                    break
+            match = _find_login_user(db, email_raw)
             # Same message whether the email exists or not, so nobody can
             # probe which emails are admins.
             if not match:

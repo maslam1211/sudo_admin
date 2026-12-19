@@ -97,7 +97,10 @@ class AdminSessionGuardMiddleware:
             from django.urls import reverse
             from . import admin_security as sec
 
-            reason = sec.session_expired(session)
+            try:
+                reason = sec.session_expired(session)
+            except Exception:
+                reason = 'Please sign in again.'
             if reason:
                 session.flush()
                 try:
@@ -107,6 +110,10 @@ class AdminSessionGuardMiddleware:
                 return redirect(f"{reverse('verify_auth_pin')}?action=login")
             now = time.time()
             # Write at most once a minute to keep session saves cheap.
-            if now - float(session.get('admin_last_seen') or 0) > 60:
+            try:
+                last_seen = float(session.get('admin_last_seen') or 0)
+            except (TypeError, ValueError):
+                last_seen = 0
+            if now - last_seen > 60:
                 session['admin_last_seen'] = now
         return self.get_response(request)

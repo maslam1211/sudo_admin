@@ -122,17 +122,27 @@
             transform: translateY(0);
         }
         
-        .error-message {
-            background: #fee2e2;
-            color: #991b1b;
+        .error-message,
+        .info-message {
             padding: 1rem;
             border-radius: 12px;
             margin-bottom: 1.5rem;
-            border: 1px solid #fecaca;
             font-size: 0.9rem;
             display: flex;
             align-items: center;
             gap: 0.5rem;
+        }
+
+        .error-message {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+
+        .info-message {
+            background: #fff7ed;
+            color: #9a3412;
+            border: 1px solid #fed7aa;
         }
         
         .back-link {
@@ -184,8 +194,8 @@
             
             {% if messages %}
                 {% for message in messages %}
-                    <div class="error-message">
-                        <i class="fas fa-exclamation-circle"></i>
+                    <div class="{% if message.tags == 'error' %}error-message{% else %}info-message{% endif %}">
+                        <i class="fas {% if message.tags == 'error' %}fa-exclamation-circle{% else %}fa-info-circle{% endif %}"></i>
                         <span>{{ message }}</span>
                     </div>
                 {% endfor %}
@@ -201,7 +211,10 @@
                            placeholder="Enter PIN" 
                            required 
                            autofocus
-                           maxlength="10">
+                           maxlength="10"
+                           autocomplete="off"
+                           autocapitalize="off"
+                           spellcheck="false">
                 </div>
                 
                 <input type="hidden" name="next" value="{{ request.GET.next|default:'' }}">

@@ -56,6 +56,7 @@ class PasswordTests(SimpleTestCase):
         h = sec.hash_password('Strong#Pass99')
         self.assertNotIn('Strong#Pass99', h)
         self.assertTrue(sec.password_ok('Strong#Pass99', h))
+        self.assertTrue(sec.password_ok(' Strong#Pass99\n', h))
         self.assertFalse(sec.password_ok('Strong#Pass98', h))
         self.assertFalse(sec.password_ok('', h))
 
@@ -85,6 +86,9 @@ class SessionExpiryTests(SimpleTestCase):
         self.assertIsNone(sec.session_expired(legacy, now))
         self.assertEqual(legacy['admin_login_at'], now)
         self.assertIsNone(sec.session_expired({}, now))
+        broken = {'admin': True, 'admin_login_at': 'not-a-time', 'admin_last_seen': now}
+        self.assertIsNone(sec.session_expired(broken, now))
+        self.assertEqual(broken['admin_login_at'], now)
 
 
 def user_doc(uid='u1', email='boss@sudotag.com', role=1):
@@ -159,6 +163,29 @@ class SignInFlowTests(SimpleTestCase):
         self.assertRedirects(r, '/admin/dashboard/', fetch_redirect_response=False)
         self.assertTrue(self.client.session.get('admin'))
 
+    def test_mixed_case_stored_email_is_accepted(self):
+        doc = user_doc(email='Boss@SudoTag.com')
+
+        class Query:
+            def __init__(self, filt):
+                self.filt = filt
+
+            def stream(self):
+                field = getattr(self.filt, 'field_path', '')
+                value = getattr(self.filt, 'value', None)
+                data = doc.to_dict()
+                if field == 'emailAddress' and data.get('emailAddress') == value:
+                    return iter([doc])
+                if field == 'roleId' and data.get('roleId') == value:
+                    return iter([doc])
+                return iter([])
+
+        column = mock.Mock()
+        column.where.side_effect = lambda *args, **kwargs: Query(kwargs.get('filter'))
+        self.db.collection.return_value = column
+        response = self.login('Shared#Pass2026')
+        self.assertRedirects(response, '/admin/security/setup/', fetch_redirect_response=False)
+
     def test_non_admin_and_unknown_email_get_the_same_message(self):
         self.db.collection.return_value.where.return_value.stream.side_effect = lambda: iter([user_doc(role=2)])
         self.assertContains(self.login('Shared#Pass2026'), 'Invalid email or password')
@@ -189,3 +216,7 @@ class SessionGuardTests(SimpleTestCase):
         self.assertEqual(r.status_code, 302)
         self.assertIn('/admin/verify-auth-pin/', r['Location'])
         self.assertFalse(self.client.session.get('admin'))
+        page = self.client.get(r['Location'])
+        self.assertContains(page, '30 minutes')
+        self.assertContains(page, 'info-message')
+        self.assertNotContains(page, 'Invalid PIN')
