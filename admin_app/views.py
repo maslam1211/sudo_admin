@@ -397,16 +397,9 @@ def _compose_multipurpose_qr(qr_img):
 
 def _standard_vehicle_png(qr_id, base_domain, template_img, qr_size, qr_x, qr_y):
     """Vehicle QR pasted inside the orange brackets of car.png (exact 10 cm × 5 cm)."""
-    qr = qrcode.QRCode(
-        version=3,
-        error_correction=qrcode.constants.ERROR_CORRECT_H,
-        box_size=12,
-        border=0,
-    )
-    qr.add_data(f"{base_domain}/admin/send-notification/{qr_id}/")
-    qr.make(fit=True)
-    qr_img = qr.make_image(fill_color="black", back_color="white")
-    qr_img = _trim_and_resize_qr_for_sticker(qr_img, qr_size)
+    from .styled_qr import render_qr
+    # Short /Q<id> link (same as the dark sticker) keeps the dots big and scannable.
+    qr_img = render_qr(dark_sticker.scan_url(qr_id), *qr_size)
     final_img = template_img.copy()
     final_img.paste(qr_img, (qr_x, qr_y))
     buffer = BytesIO()
