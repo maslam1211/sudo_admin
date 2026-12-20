@@ -149,23 +149,26 @@ def password_ok(password: str, encoded: str) -> bool:
     A paste often carries a space or newline. Passwords are not allowed to
     start or end with a space, so try the trimmed value before calling it wrong.
     """
+    import unicodedata
     password = password or ''
     if not password or not encoded:
         return False
-    try:
-        if check_password(password, encoded):
-            return True
-    except Exception:
-        logger.exception('admin password check failed')
-        return False
-    trimmed = password.strip()
-    if trimmed == password:
-        return False
-    try:
-        return check_password(trimmed, encoded)
-    except Exception:
-        logger.exception('admin password check failed')
-        return False
+    # Phones/keyboards can send the same text composed differently (NFC/NFD)
+    # or with stray spaces from a paste; accept those variants.
+    candidates = []
+    for value in (password, password.strip(),
+                  unicodedata.normalize('NFC', password).strip(),
+                  unicodedata.normalize('NFKC', password).strip()):
+        if value and value not in candidates:
+            candidates.append(value)
+    for value in candidates:
+        try:
+            if check_password(value, encoded):
+                return True
+        except Exception:
+            logger.exception('admin password check failed')
+            return False
+    return False
 
 
 # ─── Lockouts (Django cache) ────────────────────────────────────────────────
@@ -214,8 +217,17 @@ def client_ip(request) -> str:
 # ─── Firestore records ──────────────────────────────────────────────────────
 
 def get_account(db, uid: str) -> dict:
-    snap = db.collection(ACCOUNTS).document(uid).get()
-    return (snap.to_dict() or {}) if snap.exists else {}
+    # One transient Firestore hiccup must not look like "account not set up"
+    # (which would reject the correct personal password).
+    last_exc = None
+    for attempt in range(3):
+        try:
+            snap = db.collection(ACCOUNTS).document(uid).get()
+            return (snap.to_dict() or {}) if snap.exists else {}
+        except Exception as exc:
+            last_exc = exc
+            time.sleep(0.3 * (attempt + 1))
+    raise last_exc
 
 
 def is_set_up(account: dict) -> bool:
