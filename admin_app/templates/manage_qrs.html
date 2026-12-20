@@ -310,7 +310,15 @@
                         <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive</option>
                     </select>
                 </div>
-                <div class="col-md-6">
+                <div class="col-md-3">
+                    <label for="theme" class="form-label">QR model</label>
+                    <select name="theme" id="theme" class="form-select">
+                        <option value="">All QR ({{ theme_counts.light|add:theme_counts.dark }})</option>
+                        <option value="light" {% if theme_filter == 'light' %}selected{% endif %}>QR Light ({{ theme_counts.light }})</option>
+                        <option value="dark" {% if theme_filter == 'dark' %}selected{% endif %}>QR Black ({{ theme_counts.dark }})</option>
+                    </select>
+                </div>
+                <div class="col-md-12">
                     <label for="search" class="form-label">Search</label>
                     <div class="input-group">
                         <input type="text" name="search" id="search" class="form-control" 
@@ -354,7 +362,7 @@
     <!-- Results Count -->
     <div class="mb-3">
         <div class="text-muted">
-            {% if search_query %}
+            {% if search_query or theme_filter %}
                 Showing {{ qrs.start_index }} - {{ qrs.end_index }} of {{ filtered_count }} matching QR codes
                 <small class="text-muted ms-2">({{ total_qr_count }} total{% if status_filter %} {{ status_filter }}{% endif %})</small>
             {% else %}
@@ -435,11 +443,13 @@
                                 <div class="qr-id-container">
                                     <span class="font-monospace" style="word-break: break-all; font-size: 0.8rem; flex: 1; min-width: 0;" title="{{ qr.doc_id }}">
                                         {{ qr.doc_id }}
+                                        {% if qr.theme_key == 'dark' %}<span class="badge bg-dark ms-1"><i class="fas fa-moon me-1"></i>Black</span>{% else %}<span class="badge bg-light text-dark border ms-1"><i class="fas fa-sun me-1"></i>Light</span>{% endif %}
                                 </span>
                                     <button type="button" class="copy-btn" onclick="copyToClipboard('{{ qr.doc_id }}', this)" title="Copy QR ID">
                                         <i class="fas fa-copy"></i>
                                     </button>
                                 </div>
+                                <div class="small text-muted mt-1"><i class="far fa-clock me-1"></i>Generated {% if qr.createdDateTime %}{{ qr.createdDateTime|to_ist_format }}{% else %}-{% endif %} &middot; {% if qr.theme_key == 'dark' %}QR Black{% else %}QR Light{% endif %}</div>
                                 {% if qr.createdBy == 'admin' %}
                                 <span class="badge bg-info text-dark mt-1 d-inline-block" style="font-size: 0.7rem;">Admin</span>
                                 {% endif %}
@@ -525,6 +535,7 @@
                                         {% csrf_token %}
                                         <input type="hidden" name="page" value="{{ qrs.number }}">
                                         {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+                                        {% if theme_filter %}<input type="hidden" name="theme" value="{{ theme_filter }}">{% endif %}
                                         {% if search_query %}<input type="hidden" name="search" value="{{ search_query }}">{% endif %}
                                         <button type="submit" class="action-btn action-btn-delete" title="Unassign QR Code" aria-label="Unassign QR Code">
                                             <i class="fas fa-unlink me-1"></i>
@@ -568,12 +579,12 @@
         <ul class="pagination justify-content-center">
             {% if qrs.has_previous %}
                 <li class="page-item">
-                    <a class="page-link" href="?{% if search_query %}search={{ search_query }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}page=1" aria-label="First">
+                    <a class="page-link" href="?{% if search_query %}search={{ search_query }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}{% if theme_filter %}theme={{ theme_filter }}&{% endif %}page=1" aria-label="First">
                         <span aria-hidden="true">&laquo;&laquo;</span>
                     </a>
                 </li>
                 <li class="page-item">
-                    <a class="page-link" href="?{% if search_query %}search={{ search_query }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}page={{ qrs.previous_page_number }}" aria-label="Previous">
+                    <a class="page-link" href="?{% if search_query %}search={{ search_query }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}{% if theme_filter %}theme={{ theme_filter }}&{% endif %}page={{ qrs.previous_page_number }}" aria-label="Previous">
                         <span aria-hidden="true">&laquo;</span>
                     </a>
                 </li>
@@ -593,19 +604,19 @@
                     </li>
                 {% elif num > qrs.number|add:'-3' and num < qrs.number|add:'3' %}
                     <li class="page-item">
-                        <a class="page-link" href="?{% if search_query %}search={{ search_query }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}page={{ num }}">{{ num }}</a>
+                        <a class="page-link" href="?{% if search_query %}search={{ search_query }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}{% if theme_filter %}theme={{ theme_filter }}&{% endif %}page={{ num }}">{{ num }}</a>
                     </li>
                 {% endif %}
             {% endfor %}
 
             {% if qrs.has_next %}
                 <li class="page-item">
-                    <a class="page-link" href="?{% if search_query %}search={{ search_query }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}page={{ qrs.next_page_number }}" aria-label="Next">
+                    <a class="page-link" href="?{% if search_query %}search={{ search_query }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}{% if theme_filter %}theme={{ theme_filter }}&{% endif %}page={{ qrs.next_page_number }}" aria-label="Next">
                         <span aria-hidden="true">&raquo;</span>
                     </a>
                 </li>
                 <li class="page-item">
-                    <a class="page-link" href="?{% if search_query %}search={{ search_query }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}page={{ qrs.paginator.num_pages }}" aria-label="Last">
+                    <a class="page-link" href="?{% if search_query %}search={{ search_query }}&{% endif %}{% if status_filter %}status={{ status_filter }}&{% endif %}{% if theme_filter %}theme={{ theme_filter }}&{% endif %}page={{ qrs.paginator.num_pages }}" aria-label="Last">
                         <span aria-hidden="true">&raquo;&raquo;</span>
                     </a>
                 </li>
@@ -639,6 +650,7 @@
                     {% csrf_token %}
                     <input type="hidden" name="page" value="{{ request.GET.page|default:'' }}">
                     <input type="hidden" name="status" value="{{ request.GET.status|default:'' }}">
+                    <input type="hidden" name="theme" value="{{ theme_filter }}">
                     <input type="hidden" name="search" value="{{ request.GET.search|default:'' }}">
                     <div id="bulkDeleteIdsContainer"><!-- hidden qr_ids injected by JS --></div>
                     <div class="modal-body pt-2">
@@ -670,6 +682,7 @@
                     {% csrf_token %}
                     <input type="hidden" name="page" value="{{ request.GET.page|default:'' }}">
                     <input type="hidden" name="status" value="{{ request.GET.status|default:'' }}">
+                    <input type="hidden" name="theme" value="{{ theme_filter }}">
                     <input type="hidden" name="search" value="{{ request.GET.search|default:'' }}">
                     <div class="modal-body pt-2">
                         <p class="mb-2">This will permanently remove this inactive QR code from Firestore. Printed or saved images of the code will no longer work.</p>
@@ -709,6 +722,8 @@
 <script>
 // Auto-submit form when status filter changes
 document.addEventListener('DOMContentLoaded', function() {
+    const themeSelect = document.getElementById('theme');
+    if (themeSelect) { themeSelect.addEventListener('change', function() { document.getElementById('filterForm').submit(); }); }
     const statusSelect = document.getElementById('status');
     const filterForm = document.getElementById('filterForm');
     

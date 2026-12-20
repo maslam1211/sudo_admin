@@ -169,19 +169,11 @@
       </div>
 
       <div class="gq-theme" id="themePanel">
-        <div class="gq-theme-label">Colour</div>
-        <div class="gq-options">
-          <label class="gq-option">
-            <input type="radio" name="theme" value="light" checked>
-            <span class="gq-swatch is-light"><i class="fas fa-sun"></i></span>
-            <span><strong>Light</strong><small>White sticker, black QR.</small></span>
-          </label>
-          <label class="gq-option">
-            <input type="radio" name="theme" value="dark">
-            <span class="gq-swatch is-dark"><i class="fas fa-moon"></i></span>
-            <span><strong>Dark</strong><small>Black sticker, white dotted QR with logo.</small></span>
-          </label>
-        </div>
+        <label class="gq-theme-label" for="themeSelect">QR model</label>
+        <select name="theme" id="themeSelect" class="form-select">
+          <option value="light" selected>QR Light &mdash; white sticker, black QR</option>
+          <option value="dark">QR Black &mdash; black sticker, white dotted QR with logo</option>
+        </select>
       </div>
 
       <div id="customDesignPanel" hidden>
@@ -316,7 +308,9 @@
           <div style="min-width:0">
             <div class="small text-muted">{% if qr.type == 'user' %}Vehicle sticker{% elif qr.type == 'multipurpose' %}Smart Tag{% else %}External registration{% endif %}</div>
             {% if qr.qrId %}<div class="gq-result-id">{{ qr.qrId }}</div>{% endif %}
+            {% if qr.created_at %}<div class="small text-muted"><i class="far fa-clock me-1"></i>{{ qr.created_at }}{% if qr.model %} &middot; {{ qr.model }}{% endif %}</div>{% endif %}
           </div>
+          {% if qr.qrId %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'download_qr_pdf' %}?id={{ qr.qrId|urlencode }}" title="Download this QR as its own PDF"><i class="fas fa-file-pdf"></i></a>{% endif %}
           <a class="btn btn-sm btn-outline-secondary" download="sudotag-{{ qr.qrId|default:'qr' }}.png" href="data:image/png;base64,{{ qr.qr_code_base64 }}" title="Download PNG"><i class="fas fa-download"></i></a>
         </div>
       </div>
@@ -520,7 +514,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const qrType = () => form.querySelector('[name=qr_type]:checked').value;
     const designMode = () => form.querySelector('[name=design_mode]:checked').value;
-    const theme = () => form.querySelector('[name=theme]:checked').value;
+    const theme = () => form.querySelector('[name=theme]').value;
     const esc = t => { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; };
     const mm = v => (Math.round(v * 10) / 10).toString();
 

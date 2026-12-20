@@ -1405,6 +1405,20 @@ def generate_qr(request):
                 except Exception as e:
                     qr_data.append({'error': f'Failed to generate external QR: {str(e)}'})
 
+        # Stamp each QR with its creation time (India time) for the on-screen card and per-QR PDF.
+        try:
+            import pytz
+            _stamp = now().astimezone(pytz.timezone('Asia/Kolkata')).strftime('%d %b %Y, %I:%M %p')
+        except Exception:
+            _stamp = ''
+        for _qr in qr_data:
+            if 'error' not in _qr:
+                _qr['created_at'] = _stamp
+                if _qr.get('title') == 'Dark theme':
+                    _qr['model'] = 'QR Black'
+                elif _qr.get('type') == 'user' and not _qr.get('print_mm'):
+                    _qr['model'] = 'QR Light'
+
         # Store QR data in session for PDF download
         # Use try-except to handle session interruptions gracefully
         # Store minimal data to avoid session size issues
@@ -1418,6 +1432,7 @@ def generate_qr(request):
                         'qrId': qr.get('qrId', ''),
                         'vehicleID': qr.get('vehicleID', ''),
                         'print_mm': qr.get('print_mm'),
+                        'created_at': qr.get('created_at', ''),
                         # Store base64 but session will handle size limits
                         'qr_code_base64': qr.get('qr_code_base64', '')
                     })
@@ -1445,112 +1460,8 @@ def generate_qr(request):
 
     return render(request, 'generate_qr.html', _generate_qr_page_context(request))
 
-# def download_qr_pdf(request):
-#     if not request.session.get('admin') or 'qr_data' not in request.session:
-#         return redirect('admin_login')
-
-#     qr_data = request.session.get('qr_data', [])
-#     response = HttpResponse(content_type='application/pdf')
-#     response['Content-Disposition'] = 'attachment; filename="qr_codes.pdf"'
-
-#     from reportlab.lib.pagesizes import letter
-#     from reportlab.platypus import SimpleDocTemplate, Image, Paragraph, Spacer, Table, TableStyle, PageBreak
-#     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-#     from reportlab.lib import colors
-#     from reportlab.lib.units import inch
-#     import io
-#     import pytz
-
-#     buffer = io.BytesIO()
-#     # Set minimal margins for maximum width
-#     doc = SimpleDocTemplate(buffer, pagesize=letter,
-#                           leftMargin=0.3*inch,  # Reduced margins
-#                           rightMargin=0.3*inch,
-#                           topMargin=0.4*inch,
-#                           bottomMargin=0.4*inch)
-#     elements = []
-
-#     # Custom styles
-#     title_style = ParagraphStyle(
-#         name="Title",
-#         fontSize=14,
-#         alignment=1,  # CENTER
-#         fontName="Helvetica-Bold",
-#         spaceAfter=4,
-#         textColor=colors.black
-#     )
-    
-#     date_style = ParagraphStyle(
-#         name="Date",
-#         fontSize=10,
-#         alignment=1,  # CENTER
-#         fontName="Helvetica",
-#         spaceAfter=12,
-#         textColor=colors.darkgrey
-#     )
-    
-#     qr_id_style = ParagraphStyle(
-#         name="QR_ID",
-#         fontSize=12,
-#         alignment=1,  # CENTER
-#         fontName="Helvetica-Bold",
-#         spaceBefore=12,  # Increased padding above ID
-#         textColor=colors.black
-#     )
-
-#     # Title and date (only on first page)
-#     elements.append(Paragraph("Generated QR Codes", title_style))
-#     ist = pytz.timezone('Asia/Kolkata')
-#     current_datetime = now().astimezone(ist)
-#     date_time_string = current_datetime.strftime("%A, %B %d, %Y - %I:%M %p")
-#     elements.append(Paragraph(f"Created on: {date_time_string}", date_style))
-#     elements.append(Spacer(1, 24))
-
-#     # Calculate maximum possible width (90% of available space)
-#     page_width = letter[0] - doc.leftMargin - doc.rightMargin
-#     qr_width = min(4.0*inch, page_width * 0.9)  # Wider format (max 4 inches)
-#     qr_height = qr_width * 0.5  # Maintain aspect ratio (2:1 width:height)
-#     items_per_page = 3  # 3 QR codes per page
-
-#     for i, qr in enumerate(qr_data):
-#         if i > 0 and i % items_per_page == 0:
-#             elements.append(PageBreak())
-#             # Reset margins for new page
-#             doc.leftMargin = 0.3*inch
-#             doc.rightMargin = 0.3*inch
-
-#         # Create extra wide QR code image
-#         qr_img = Image(BytesIO(base64.b64decode(qr['qr_code_base64'])),
-#                       width=qr_width, height=qr_height)
-        
-#         # Create ID text with padding
-#         qr_id = Paragraph(qr.get('qrId', ''), qr_id_style)
-        
-#         # Create content with proper spacing
-#         content_table = Table([
-#             [qr_img],
-#             [Spacer(1, 8)],  # Additional padding
-#             [qr_id]
-#         ], colWidths=qr_width)
-        
-#         content_table.setStyle(TableStyle([
-#             ('ALIGN', (0,0), (-1,-1), 'CENTER'),
-#             ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
-#             ('LEFTPADDING', (0,0), (-1,-1), 0),
-#             ('RIGHTPADDING', (0,0), (-1,-1), 0),
-#             ('BOTTOMPADDING', (0,0), (-1,-1), 0),
-#         ]))
-        
-#         elements.append(content_table)
-#         elements.append(Spacer(1, 24))  # Space between QR sets
-
-#     doc.build(elements)
-#     pdf = buffer.getvalue()
-#     buffer.close()
-#     response.write(pdf)
-#     return response
-
 def download_qr_pdf(request):
+    """All QRs in one PDF, or one QR on its own with ?id=<qrId> (adds a time label strip)."""
     if not request.session.get('admin') or 'qr_data' not in request.session:
         return redirect('admin_login')
     if not is_generate_qr_otp_verified(request):
@@ -1558,8 +1469,15 @@ def download_qr_pdf(request):
         return redirect('generate_qr')
 
     qr_data = request.session.get('qr_data', [])
+    only_id = (request.GET.get('id') or '').strip()
+    if only_id:
+        qr_data = [q for q in qr_data if q.get('qrId') == only_id]
+        if not qr_data:
+            messages.error(request, 'That QR is no longer in this session. Generate it again.')
+            return redirect('generate_qr')
     response = HttpResponse(content_type='application/pdf')
-    response['Content-Disposition'] = 'attachment; filename="qr_codes.pdf"'
+    fname = f'sudotag-{only_id}.pdf' if only_id else 'qr_codes.pdf'
+    response['Content-Disposition'] = f'attachment; filename="{fname}"'
 
     from reportlab.pdfgen import canvas
     from reportlab.lib.utils import ImageReader
@@ -1568,46 +1486,36 @@ def download_qr_pdf(request):
     def mm_to_pt(mm):
         return mm * 72.0 / 25.4
 
-    buffer = io.BytesIO()
-    page_w_pt = mm_to_pt(_STICKER_WIDTH_MM)
-    page_h_pt = mm_to_pt(_STICKER_HEIGHT_MM)
+    footer_pt = mm_to_pt(7) if only_id else 0.0  # label strip under the sticker, cut off after printing
 
-    c = canvas.Canvas(buffer, pagesize=(page_w_pt, page_h_pt))
-    for i, qr in enumerate(qr_data):
-        if i > 0:
-            c.showPage()
-        img_bytes = base64.b64decode(qr['qr_code_base64'])
+    def page_size(qr):
         if qr.get('print_mm'):
-            # Custom design: page is the design's own print size.
-            w_pt, h_pt = mm_to_pt(qr['print_mm'][0]), mm_to_pt(qr['print_mm'][1])
-            c.setPageSize((w_pt, h_pt))
-            c.drawImage(ImageReader(BytesIO(img_bytes)), 0, 0, width=w_pt, height=h_pt, mask='auto')
-            continue
-        if qr.get('type') == 'multipurpose':
-            side = mm_to_pt(80)
-            c.setPageSize((side, side))
-            c.drawImage(
-                ImageReader(BytesIO(img_bytes)),
-                0,
-                0,
-                width=side,
-                height=side,
-                preserveAspectRatio=True,
-                anchor='c',
-                mask='auto',
-            )
-            continue
-        c.setPageSize((page_w_pt, page_h_pt))
-        # Stretch sticker to full 10 cm × 5 cm page — no margins or white borders.
-        c.drawImage(
-            ImageReader(BytesIO(img_bytes)),
-            0,
-            0,
-            width=page_w_pt,
-            height=page_h_pt,
-            preserveAspectRatio=False,
-            mask='auto',
-        )
+            w, h = mm_to_pt(qr['print_mm'][0]), mm_to_pt(qr['print_mm'][1])
+        elif qr.get('type') == 'multipurpose':
+            w = h = mm_to_pt(80)
+        else:
+            w, h = mm_to_pt(_STICKER_WIDTH_MM), mm_to_pt(_STICKER_HEIGHT_MM)
+        return w, h
+
+    buffer = io.BytesIO()
+    c = None
+    for i, qr in enumerate(qr_data):
+        w_pt, h_pt = page_size(qr)
+        if c is None:
+            c = canvas.Canvas(buffer, pagesize=(w_pt, h_pt + footer_pt))
+        else:
+            c.showPage()
+        c.setPageSize((w_pt, h_pt + footer_pt))
+        img = ImageReader(BytesIO(base64.b64decode(qr['qr_code_base64'])))
+        keep_ratio = qr.get('type') == 'multipurpose' and not qr.get('print_mm')
+        # Sticker fills the whole page (no margins or white borders); only the optional footer is extra.
+        c.drawImage(img, 0, footer_pt, width=w_pt, height=h_pt,
+                    preserveAspectRatio=keep_ratio, anchor='c', mask='auto')
+        if footer_pt:
+            label = f"{qr.get('qrId', '')}   |   Generated {qr.get('created_at', '')}".strip()
+            c.setFont('Helvetica', 7)
+            c.setFillGray(0.35)
+            c.drawCentredString(w_pt / 2, footer_pt / 2 - 2, label)
     c.save()
 
     response.write(buffer.getvalue())
@@ -6737,13 +6645,66 @@ def set_active_tag_extra(request):
     return redirect(back)
 
 
+def _manage_qrs_decorate(db, qr_data, user_cache, vehicle_cache):
+    """Add the table thumbnail and, for assigned codes, the user and vehicle."""
+    # OPTIMIZED: Only generate QR code image if we'll display it (lazy loading)
+    # For table display, show plain QR code only (no template)
+    try:
+        # Create plain QR code for table display
+        qr = qrcode.QRCode(
+            version=3,
+            error_correction=qrcode.constants.ERROR_CORRECT_H,
+            box_size=4,
+            border=2,
+        )
+        qr.add_data(f"{settings.BASE_DOMAIN}/admin/send-notification/{qr_data['doc_id']}/")
+        qr.make(fit=True)
+        qr_img = qr.make_image(fill_color="black", back_color="white")
+
+        # Convert to base64 for table display
+        buffer = BytesIO()
+        qr_img.save(buffer, format="PNG")
+        qr_data['qr_code_base64'] = base64.b64encode(buffer.getvalue()).decode('utf-8')
+    except Exception as e:
+        qr_data['qr_code_base64'] = ''  # Skip if generation fails
+
+    # Add user info if assigned
+    if qr_data.get('isAssigned') and qr_data.get('userID'):
+        if qr_data['userID'] not in user_cache:
+            try:
+                user_doc = db.collection('users').document(qr_data['userID']).get()
+                user_cache[qr_data['userID']] = user_doc.to_dict() if user_doc.exists else None
+            except:
+                user_cache[qr_data['userID']] = None
+
+        qr_data['user'] = user_cache[qr_data['userID']]
+
+    # Add vehicle info if assigned
+    if qr_data.get('isAssigned') and qr_data.get('vehicleID'):
+        if qr_data['vehicleID'] not in vehicle_cache:
+            try:
+                vehicle_doc = db.collection('vehicles').document(qr_data['vehicleID']).get()
+                vehicle_cache[qr_data['vehicleID']] = vehicle_doc.to_dict() if vehicle_doc.exists else None
+            except:
+                vehicle_cache[qr_data['vehicleID']] = None
+
+        qr_data['vehicle'] = vehicle_cache[qr_data['vehicleID']]
+        if qr_data['vehicle']:
+            from .vehicle_photos import enrich_vehicle_for_admin
+            qr_data['vehicle'] = enrich_vehicle_for_admin(qr_data['vehicle'])
+
+
 def manage_qrs(request):
     if not request.session.get('admin'):
         messages.error(request, 'Admin access required')
         return redirect('admin_login')
 
     db = _store_db()
-    
+    user_cache = {}
+    vehicle_cache = {}
+    export_all = request.GET.get('export') == 'pdf'
+    search_query = request.GET.get('search')
+
     try:
         qrs_ref = db.collection('qrcodes')
         query = qrs_ref
@@ -6751,6 +6712,9 @@ def manage_qrs(request):
         # Handle filters
         status_filter = request.GET.get('status')
         search_query = request.GET.get('search')
+        # Old (light) and Dark stickers are listed separately: ?theme=light|dark, empty = both.
+        theme_filter = request.GET.get('theme') if request.GET.get('theme') in ('light', 'dark') else ''
+        theme_counts = {'light': 0, 'dark': 0}
         
         if status_filter == 'active':
             query = query.where(filter=FieldFilter('isAssigned', '==', True))
@@ -6780,8 +6744,6 @@ def manage_qrs(request):
         
         # Prepare QR data with additional user/vehicle info
         qrs = []
-        user_cache = {}
-        vehicle_cache = {}
         
         for doc in qr_docs:
             qr_data = doc.to_dict() or {}
@@ -6789,52 +6751,11 @@ def manage_qrs(request):
                 continue
             qr_data['doc_id'] = doc.id
             
-            # OPTIMIZED: Only generate QR code image if we'll display it (lazy loading)
-            # For table display, show plain QR code only (no template)
-            try:
-                # Create plain QR code for table display
-                qr = qrcode.QRCode(
-                    version=3,
-                    error_correction=qrcode.constants.ERROR_CORRECT_H,
-                    box_size=4,
-                    border=2,
-                )
-                qr.add_data(f"{settings.BASE_DOMAIN}/admin/send-notification/{doc.id}/")
-                qr.make(fit=True)
-                qr_img = qr.make_image(fill_color="black", back_color="white")
-                
-                # Convert to base64 for table display
-                buffer = BytesIO()
-                qr_img.save(buffer, format="PNG")
-                qr_data['qr_code_base64'] = base64.b64encode(buffer.getvalue()).decode('utf-8')
-            except Exception as e:
-                qr_data['qr_code_base64'] = ''  # Skip if generation fails
-            
-            # Add user info if assigned
-            if qr_data.get('isAssigned') and qr_data.get('userID'):
-                if qr_data['userID'] not in user_cache:
-                    try:
-                        user_doc = db.collection('users').document(qr_data['userID']).get()
-                        user_cache[qr_data['userID']] = user_doc.to_dict() if user_doc.exists else None
-                    except:
-                        user_cache[qr_data['userID']] = None
-                
-                qr_data['user'] = user_cache[qr_data['userID']]
-            
-            # Add vehicle info if assigned
-            if qr_data.get('isAssigned') and qr_data.get('vehicleID'):
-                if qr_data['vehicleID'] not in vehicle_cache:
-                    try:
-                        vehicle_doc = db.collection('vehicles').document(qr_data['vehicleID']).get()
-                        vehicle_cache[qr_data['vehicleID']] = vehicle_doc.to_dict() if vehicle_doc.exists else None
-                    except:
-                        vehicle_cache[qr_data['vehicleID']] = None
-                
-                qr_data['vehicle'] = vehicle_cache[qr_data['vehicleID']]
-                if qr_data['vehicle']:
-                    from .vehicle_photos import enrich_vehicle_for_admin
-                    qr_data['vehicle'] = enrich_vehicle_for_admin(qr_data['vehicle'])
-            
+            # Thumbnails and user/vehicle lookups are slow (one Firestore read + one QR render each),
+            # so they run only for the rows on screen. Search and PDF export need them for every row.
+            if search_query or export_all:
+                _manage_qrs_decorate(db, qr_data, user_cache, vehicle_cache)
+
             # Apply search filter if provided
             if search_query:
                 search_lower = search_query.lower()
@@ -6864,10 +6785,24 @@ def manage_qrs(request):
                 if not matches:
                     continue
             
+            theme_key = 'dark' if qr_data.get('stickerTheme') == 'dark' else 'light'
+            qr_data['theme_key'] = theme_key
+            theme_counts[theme_key] += 1
+            if theme_filter and theme_key != theme_filter:
+                continue
             qrs.append(qr_data)
             
         # Sort by last created first
-        qrs.sort(key=lambda x: x.get('createdDateTime', ''), reverse=True)
+        def _created_sort_key(item):
+            # Some docs have no createdDateTime (or a string); comparing those with datetimes raised
+            # TypeError and broke the whole page, including right after a delete.
+            value = item.get('createdDateTime')
+            try:
+                return (1, value.timestamp()) if value is not None else (0, 0.0)
+            except Exception:
+                return (0, 0.0)
+
+        qrs.sort(key=_created_sort_key, reverse=True)
             
         if not qrs:
             messages.info(request, 'No QR codes found matching your criteria')
@@ -6875,6 +6810,8 @@ def manage_qrs(request):
     except Exception as e:
         messages.error(request, f'Error accessing database: {str(e)}')
         qrs = []
+        theme_filter = ''
+        theme_counts = {'light': 0, 'dark': 0}
         total_qr_count = 0
         loaded_count = 0
         load_limit = 500
@@ -6890,6 +6827,11 @@ def manage_qrs(request):
     except EmptyPage:
         qrs_page = paginator.page(paginator.num_pages)
 
+    # Decorate only the visible rows (everything was already decorated for search / export).
+    if not (search_query or export_all):
+        for _row in qrs_page.object_list:
+            _manage_qrs_decorate(db, _row, user_cache, vehicle_cache)
+
     # Handle export request
     if request.GET.get('export') == 'pdf':
         return export_qrs_pdf(request, qrs)
@@ -6903,6 +6845,8 @@ def manage_qrs(request):
         'paginator': paginator,
         'status_filter': status_filter,
         'search_query': search_query,
+        'theme_filter': theme_filter,
+        'theme_counts': theme_counts,
         'total_qr_count': total_qr_count,
         'filtered_count': paginator.count,
         'loaded_count': loaded_count,
@@ -6919,6 +6863,9 @@ def _build_manage_qrs_redirect(request):
     page = request.POST.get('page') or request.GET.get('page')
     status = request.POST.get('status') or request.GET.get('status')
     search = request.POST.get('search') or request.GET.get('search')
+    theme = request.POST.get('theme') or request.GET.get('theme')
+    if theme in ('light', 'dark'):
+        q['theme'] = theme
     if page:
         q['page'] = page
     if status:
@@ -6931,6 +6878,20 @@ def _build_manage_qrs_redirect(request):
     return redirect(url)
 
 
+_QR_DELETE_TIMEOUT = 20  # seconds; without it a dropped connection hangs for 5 minutes
+
+
+def _qr_delete_error_text(exc):
+    """Short, readable reason instead of a raw gRPC/Firestore dump."""
+    text = str(exc)
+    low = text.lower()
+    if any(k in low for k in ('unreachable', 'unavailable', 'deadline', 'timeout', 'timed out', 'connect')):
+        return 'Could not reach Firestore (check your internet connection). Nothing was deleted; try again.'
+    if 'permission' in low or 'unauthenticated' in low:
+        return 'Firestore refused the delete (permission problem). Nothing was deleted.'
+    return f'Could not delete QR code: {text[:200]}'
+
+
 @require_POST
 def delete_qr_code(request, qr_id):
     """Remove an unassigned QR document from Firestore (reduces unused pool / DB size)."""
@@ -6941,7 +6902,7 @@ def delete_qr_code(request, qr_id):
     db = _store_db()
     try:
         doc_ref = db.collection('qrcodes').document(qr_id)
-        snap = doc_ref.get()
+        snap = doc_ref.get(timeout=_QR_DELETE_TIMEOUT)
         if not snap.exists:
             messages.error(request, 'QR code not found. It may have already been deleted.')
             return _build_manage_qrs_redirect(request)
@@ -6954,10 +6915,11 @@ def delete_qr_code(request, qr_id):
             )
             return _build_manage_qrs_redirect(request)
 
-        doc_ref.delete()
+        doc_ref.delete(timeout=_QR_DELETE_TIMEOUT)
         messages.success(request, f'Inactive QR code was deleted ({qr_id}).')
     except Exception as e:
-        messages.error(request, f'Could not delete QR code: {str(e)}')
+        logger.exception('delete_qr_code failed for %s', qr_id)
+        messages.error(request, _qr_delete_error_text(e))
 
     return _build_manage_qrs_redirect(request)
 
@@ -6994,11 +6956,10 @@ def bulk_delete_qr_codes(request):
     try:
         batch = db.batch()
         to_delete_refs = []
-        print(batch)
         for qid in qr_ids:
             try:
                 ref = db.collection('qrcodes').document(qid)
-                snap = ref.get()
+                snap = ref.get(timeout=_QR_DELETE_TIMEOUT)
                 if not snap.exists:
                     not_found += 1
                     continue
@@ -7011,10 +6972,11 @@ def bulk_delete_qr_codes(request):
                 errors += 1
 
         if to_delete_refs:
-            batch.commit()
+            batch.commit(timeout=_QR_DELETE_TIMEOUT)
             deleted = len(to_delete_refs)
     except Exception as e:
-        messages.error(request, f'Bulk delete failed: {str(e)}')
+        logger.exception('bulk_delete_qr_codes failed')
+        messages.error(request, _qr_delete_error_text(e))
         return _build_manage_qrs_redirect(request)
 
     if deleted:

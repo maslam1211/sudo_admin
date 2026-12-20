@@ -24,12 +24,14 @@ TEMPLATE_PATH = os.path.join(_IMAGES, 'car_dark.png')
 LOGO_PATH = os.path.join(_IMAGES, 'qr_dark_logo.png')
 
 # QR square on car_dark.png (1519 × 786 px), measured from the approved artwork.
-_QR_BOX = (971, 168, 448)  # left, top, side in px
+# Fills the orange brackets (they span ~897-1473 × 100-676 px), centred in them.
+_QR_BOX = (925, 128, 520)  # left, top, side in px
 _PRINT_WIDTH_MM = 100.0
 _SCALE = 4  # draw shapes 4× larger, then shrink, for smooth edges
 
 _BG = (0, 0, 0)
 _FG = (255, 255, 255)
+_ORANGE = (240, 138, 63)  # finder-square centres, like the light sticker
 # Both measured from the approved artwork (448 px QR, 113 px logo, black ring to r=64.5 px).
 _LOGO_FRACTION = 0.252  # white logo circle diameter, as a share of the QR side
 _CLEAR_FRACTION = 0.144  # radius of the dot-free area around the logo, as a share of the QR side
@@ -88,7 +90,7 @@ def _draw_finder(draw: ImageDraw.ImageDraw, x: float, y: float, m: float) -> Non
     """Rounded 7×7 finder: white ring, black gap, white 3×3 centre."""
     draw.rounded_rectangle((x, y, x + 7 * m, y + 7 * m), radius=2.1 * m, fill=_FG)
     draw.rounded_rectangle((x + m, y + m, x + 6 * m, y + 6 * m), radius=1.4 * m, fill=_BG)
-    draw.rounded_rectangle((x + 2 * m, y + 2 * m, x + 5 * m, y + 5 * m), radius=0.9 * m, fill=_FG)
+    draw.rounded_rectangle((x + 2 * m, y + 2 * m, x + 5 * m, y + 5 * m), radius=0.9 * m, fill=_ORANGE)
 
 
 def render_qr(data: str, side: int) -> Image.Image:
