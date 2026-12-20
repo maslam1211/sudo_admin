@@ -608,6 +608,10 @@ def admin_login(request):
             sec.set_pending(request, uid=user.id, email=stored_email, setup=setup)
             sec.log_event(db, request, email=email_lower, uid=user.id, ok=True, step='password',
                           reason='first-time setup' if setup else '')
+            if not setup and not sec.require_2fa():
+                sec.start_admin_session(request, uid=user.id, email=stored_email)
+                sec.log_event(db, request, email=email_lower, uid=user.id, ok=True, step='signed in')
+                return redirect('dashboard')
             return redirect('admin_security_setup' if setup else 'admin_login_2fa')
         except Exception:
             logger.exception("Admin login Firestore lookup failed")

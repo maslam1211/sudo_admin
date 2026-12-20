@@ -21,7 +21,8 @@ class TotpTests(SimpleTestCase):
         step = sec.current_step(now)
         self.assertEqual(sec.verify_totp(RFC_SECRET, sec.totp_at(RFC_SECRET, step), now=now), step)
         self.assertEqual(sec.verify_totp(RFC_SECRET, sec.totp_at(RFC_SECRET, step - 1), now=now), step - 1)
-        self.assertIsNone(sec.verify_totp(RFC_SECRET, sec.totp_at(RFC_SECRET, step - 2), now=now))
+        self.assertEqual(sec.verify_totp(RFC_SECRET, sec.totp_at(RFC_SECRET, step - 2), now=now), step - 2)
+        self.assertIsNone(sec.verify_totp(RFC_SECRET, sec.totp_at(RFC_SECRET, step - 3), now=now))
         self.assertIsNone(sec.verify_totp(RFC_SECRET, sec.totp_at(RFC_SECRET, step), now=now, last_step=step))
         self.assertIsNone(sec.verify_totp(RFC_SECRET, 'abc', now=now))
         self.assertEqual(sec.verify_totp(RFC_SECRET, ' ' + sec.totp_at(RFC_SECRET, step)[:3] + ' ' + sec.totp_at(RFC_SECRET, step)[3:], now=now), step)
@@ -30,7 +31,7 @@ class TotpTests(SimpleTestCase):
         s = sec.new_totp_secret()
         self.assertEqual(len(s), 32)
         uri = sec.otpauth_uri(s, 'a@sudotag.com')
-        self.assertTrue(uri.startswith('otpauth://totp/SudoTag%20Admin%3Aa%40sudotag.com?secret='))
+        self.assertTrue(uri.startswith('otpauth://totp/SudoTag%20Admin:a@sudotag.com?secret='))
         self.assertIn('issuer=SudoTag%20Admin', uri)
         self.assertTrue(sec.qr_data_uri(uri).startswith('data:image/png;base64,'))
 
@@ -95,7 +96,7 @@ def user_doc(uid='u1', email='boss@sudotag.com', role=1):
     return SimpleNamespace(id=uid, to_dict=lambda: {'emailAddress': email, 'roleId': role})
 
 
-@override_settings(ADMIN_PANEL_PASSWORD='Shared#Pass2026', ADMIN_GATE_PIN='2468')
+@override_settings(ADMIN_PANEL_PASSWORD='Shared#Pass2026', ADMIN_GATE_PIN='2468', ADMIN_REQUIRE_2FA=True)
 class SignInFlowTests(SimpleTestCase):
     databases = {'default'}
 
@@ -120,9 +121,10 @@ class SignInFlowTests(SimpleTestCase):
         s['auth_pin_verified'] = True
         s.save()
 
-    def _save_setup(self, db, uid, email, password, secret, step):
-        self.accounts[uid] = {'passwordHash': sec.hash_password(password), 'totpSecretEnc': sec.encrypt(secret),
-                              'totpEnabled': True, 'lastTotpStep': step}
+    def _save_setup(self, db, uid, email, password, secret='', step=-1):
+        self.accounts[uid] = {'passwordHash': sec.hash_password(password)}
+        if secret:
+            self.accounts[uid].update(totpSecretEnc=sec.encrypt(secret), totpEnabled=True, lastTotpStep=step)
 
     def login(self, password):
         return self.client.post('/admin/login/', {'email': 'Boss@SudoTag.com', 'password': password})
@@ -157,9 +159,27 @@ class SignInFlowTests(SimpleTestCase):
         self.assertRedirects(r, '/admin/login/2fa/', fetch_redirect_response=False)
         self.assertFalse(self.client.session.get('admin'))
         # The code used during setup can't be replayed.
-        self.assertContains(self.client.post('/admin/login/2fa/', {'code': code}), 'not right')
+        self.assertContains(self.client.post('/admin/login/2fa/', {'code': code}), 'already used')
         nxt = sec.totp_at(secret, sec.current_step() + 1)
         r = self.client.post('/admin/login/2fa/', {'code': nxt})
+        self.assertRedirects(r, '/admin/dashboard/', fetch_redirect_response=False)
+        self.assertTrue(self.client.session.get('admin'))
+
+    @override_settings(ADMIN_REQUIRE_2FA=False)
+    def test_sign_in_without_authenticator(self):
+        r = self.login('Shared#Pass2026')
+        self.assertRedirects(r, '/admin/security/setup/', fetch_redirect_response=False)
+        page = self.client.get('/admin/security/setup/')
+        self.assertNotContains(page, 'data:image/png;base64,')
+        r = self.client.post('/admin/security/setup/', {'password': 'Strong#Pass99', 'password2': 'Strong#Pass99'})
+        self.assertRedirects(r, '/admin/dashboard/', fetch_redirect_response=False)
+        self.client.get('/admin/logout/')
+        self.client.cookies.pop('sessionid', None)
+        s = self.client.session
+        s['auth_pin_verified'] = True
+        s.save()
+        self.assertContains(self.login('Shared#Pass2026'), 'Invalid email or password')
+        r = self.login('Strong#Pass99')
         self.assertRedirects(r, '/admin/dashboard/', fetch_redirect_response=False)
         self.assertTrue(self.client.session.get('admin'))
 

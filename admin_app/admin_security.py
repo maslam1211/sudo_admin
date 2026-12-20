@@ -71,20 +71,33 @@ def current_step(now: Optional[float] = None) -> int:
 
 
 def verify_totp(secret: str, code: str, *, now: Optional[float] = None, last_step: int = -1) -> Optional[int]:
-    """Return the matching time step (±1 for clock drift), or None.
+    """Return the matching time step (±2 steps = about a minute of clock drift
+    or typing time), or None.
     Steps at or before `last_step` are refused so a code can't be reused."""
     code = ''.join(ch for ch in str(code or '') if ch.isdigit())
     if len(code) != TOTP_DIGITS or not secret:
         return None
     step = current_step(now)
-    for s in (step - 1, step, step + 1):
+    for s in (step, step - 1, step + 1, step - 2, step + 2):
         if s > last_step and hmac.compare_digest(totp_at(secret, s), code):
             return s
     return None
 
 
+def totp_already_used(secret: str, code: str, *, now: Optional[float] = None, last_step: int = -1) -> bool:
+    """True when the code is valid but was already used to sign in."""
+    code = ''.join(ch for ch in str(code or '') if ch.isdigit())
+    if len(code) != TOTP_DIGITS or not secret:
+        return False
+    step = current_step(now)
+    return any(s <= last_step and hmac.compare_digest(totp_at(secret, s), code)
+               for s in range(step - 2, step + 3))
+
+
 def otpauth_uri(secret: str, email: str) -> str:
-    label = quote(f'{ISSUER}:{email}')
+    # Google Authenticator expects a literal ':' between issuer and account
+    # (an encoded %3A shows the whole thing as one odd label on some versions).
+    label = quote(ISSUER, safe='') + ':' + quote(email, safe='@')
     return (f'otpauth://totp/{label}?secret={secret}&issuer={quote(ISSUER)}'
             f'&algorithm=SHA1&digits={TOTP_DIGITS}&period={TOTP_PERIOD}')
 
@@ -230,8 +243,17 @@ def get_account(db, uid: str) -> dict:
     raise last_exc
 
 
+def require_2fa() -> bool:
+    return bool(getattr(settings, 'ADMIN_REQUIRE_2FA', False))
+
+
 def is_set_up(account: dict) -> bool:
-    return bool(account.get('passwordHash') and account.get('totpSecretEnc') and account.get('totpEnabled'))
+    """Personal password created (and, only when 2FA is required, authenticator too)."""
+    if not account.get('passwordHash'):
+        return False
+    if not require_2fa():
+        return True
+    return bool(account.get('totpSecretEnc') and account.get('totpEnabled'))
 
 
 def account_secret(account: dict) -> str:
@@ -242,17 +264,17 @@ def account_secret(account: dict) -> str:
         raise SecurityError('This account\'s authenticator needs to be set up again. Ask the owner to reset it.')
 
 
-def save_setup(db, uid: str, email: str, password: str, secret: str, step: int):
+def save_setup(db, uid: str, email: str, password: str, secret: str = '', step: int = -1):
     from firebase_admin import firestore
-    db.collection(ACCOUNTS).document(uid).set({
+    data = {
         'email': email,
         'passwordHash': hash_password(password),
-        'totpSecretEnc': encrypt(secret),
-        'totpEnabled': True,
-        'lastTotpStep': step,
         'setupAt': firestore.SERVER_TIMESTAMP,
         'updatedAt': firestore.SERVER_TIMESTAMP,
-    }, merge=True)
+    }
+    if secret:
+        data.update({'totpSecretEnc': encrypt(secret), 'totpEnabled': True, 'lastTotpStep': step})
+    db.collection(ACCOUNTS).document(uid).set(data, merge=True)
 
 
 def mark_code_used(db, uid: str, step: int):

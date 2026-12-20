@@ -120,6 +120,8 @@ ADMIN_GATE_PIN = os.getenv('ADMIN_GATE_PIN', '')
 # server env and never change it (changing it means every admin re-scans).
 # Falls back to SECRET_KEY when unset.
 ADMIN_2FA_KEY = os.getenv('ADMIN_2FA_KEY', '')
+# Authenticator-app code at admin sign-in. Off by default; set ADMIN_REQUIRE_2FA=1 to turn it back on.
+ADMIN_REQUIRE_2FA = os.getenv('ADMIN_REQUIRE_2FA', '').lower() in ('1', 'true', 'yes')
 
 # Local dev: common ports (avoids 403 "Origin checking failed" when CSRF_TRUSTED_ORIGINS is set)
 if DEBUG:

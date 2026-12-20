@@ -32,6 +32,7 @@
         </div>
     </div>
 
+    {% if require_2fa %}
     <div class="setup-step">
         <span class="n">2</span>
         <div class="flex-grow-1">
@@ -57,6 +58,8 @@
                    autocomplete="one-time-code" placeholder="000000" required aria-label="6-digit code">
         </div>
     </div>
+
+    {% endif %}
 
     <button type="submit" class="btn login-btn w-100 mt-4 py-2"><i class="fas fa-lock me-2"></i>Save and sign in</button>
 </form>

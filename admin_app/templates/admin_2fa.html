@@ -18,7 +18,15 @@
   // Submit once 6 digits have sat still, so a wrong digit can be corrected
   // before it is sent and counted as a failed try.
   const i = document.querySelector('[name=code]');
-  let wait;
+  let wait, sent = false;
+  // Send only once: the auto-submit timer plus Enter/button used to post the
+  // same code twice, and the second post failed as "code already used".
+  i.form.addEventListener('submit', (e) => {
+    if (sent) { e.preventDefault(); return; }
+    sent = true;
+    clearTimeout(wait);
+    i.form.querySelector('button[type=submit]').disabled = true;
+  });
   i.addEventListener('input', () => {
     i.value = i.value.replace(/\D/g, '').slice(0, 6);
     clearTimeout(wait);

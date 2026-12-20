@@ -27,6 +27,9 @@ def admin_login_2fa(request):
         messages.error(request, 'Sign in again.')
         return redirect('admin_login')
     uid, email = pending['uid'], pending['email']
+    if not sec.require_2fa():
+        sec.start_admin_session(request, uid=uid, email=email)
+        return redirect('dashboard')
 
     if request.method == 'POST':
         try:
@@ -37,8 +40,12 @@ def admin_login_2fa(request):
                 request.session.pop('mfa_pending', None)
                 messages.error(request, 'This account needs to be set up again. Sign in once more.')
                 return redirect('admin_login')
-            step = sec.verify_totp(sec.account_secret(account), request.POST.get('code'),
-                                   last_step=int(account.get('lastTotpStep') or -1))
+            totp_secret = sec.account_secret(account)
+            last_step = int(account.get('lastTotpStep') or -1)
+            step = sec.verify_totp(totp_secret, request.POST.get('code'), last_step=last_step)
+            if step is None and sec.totp_already_used(totp_secret, request.POST.get('code'), last_step=last_step):
+                # Right code, used a moment ago: not a wrong try, just wait.
+                raise sec.SecurityError('That code was already used. Wait for the next code (changes every 30 seconds) and enter it.')
             if step is None:
                 left = sec.record_failure('totp', uid)
                 sec.log_event(db, request, email=email, uid=uid, ok=False, step='code', reason='wrong code')
@@ -88,14 +95,18 @@ def admin_security_setup(request):
             sec.validate_new_password(password, email)
             if password != again:
                 raise sec.SecurityError("The two passwords don't match.")
-            step = sec.verify_totp(secret, request.POST.get('code'))
-            if step is None:
-                left = sec.record_failure('totp', uid)
-                raise sec.SecurityError(
-                    'That code is not right. Check the time on your iPhone is automatic and use the newest code.'
-                    + (f' {left} tr{"y" if left == 1 else "ies"} left.' if left else ' Locked for 15 minutes.'))
-            db = _db()
-            sec.save_setup(db, uid, email, password, secret, step)
+            if sec.require_2fa():
+                step = sec.verify_totp(secret, request.POST.get('code'))
+                if step is None:
+                    left = sec.record_failure('totp', uid)
+                    raise sec.SecurityError(
+                        'That code is not right. Check the time on your iPhone is automatic and use the newest code.'
+                        + (f' {left} tr{"y" if left == 1 else "ies"} left.' if left else ' Locked for 15 minutes.'))
+                db = _db()
+                sec.save_setup(db, uid, email, password, secret, step)
+            else:
+                db = _db()
+                sec.save_setup(db, uid, email, password)
             sec.clear_failures('totp', uid)
             sec.log_event(db, request, email=email, uid=uid, ok=True, step='signed in', reason='set up password + authenticator')
             sec.start_admin_session(request, uid=uid, email=email)
@@ -110,6 +121,7 @@ def admin_security_setup(request):
         'qr': sec.qr_data_uri(uri),
         'secret_grouped': sec.group_secret(secret),
         'otpauth_uri': uri,
+        'require_2fa': sec.require_2fa(),
         'min_length': sec.MIN_PASSWORD_LENGTH,
     })
 
@@ -135,17 +147,21 @@ def admin_account_security(request):
             sec.validate_new_password(new, email)
             if new != (request.POST.get('new2') or ''):
                 raise sec.SecurityError("The two new passwords don't match.")
-            step = sec.verify_totp(sec.account_secret(account), request.POST.get('code'),
-                                   last_step=int(account.get('lastTotpStep') or -1))
-            if step is None:
-                sec.record_failure('totp', uid)
-                raise sec.SecurityError('The authenticator code is not right.')
+            update = {'passwordHash': sec.hash_password(new)}
+            if sec.require_2fa():
+                totp_secret = sec.account_secret(account)
+                last_step = int(account.get('lastTotpStep') or -1)
+                step = sec.verify_totp(totp_secret, request.POST.get('code'), last_step=last_step)
+                if step is None and sec.totp_already_used(totp_secret, request.POST.get('code'), last_step=last_step):
+                    # Right code, used a moment ago: not a wrong try, just wait.
+                    raise sec.SecurityError('That code was already used. Wait for the next code (changes every 30 seconds) and enter it.')
+                if step is None:
+                    sec.record_failure('totp', uid)
+                    raise sec.SecurityError('The authenticator code is not right.')
+                update['lastTotpStep'] = step
             from firebase_admin import firestore
-            db.collection(sec.ACCOUNTS).document(uid).set({
-                'passwordHash': sec.hash_password(new),
-                'lastTotpStep': step,
-                'passwordChangedAt': firestore.SERVER_TIMESTAMP,
-            }, merge=True)
+            update['passwordChangedAt'] = firestore.SERVER_TIMESTAMP
+            db.collection(sec.ACCOUNTS).document(uid).set(update, merge=True)
             sec.clear_failures('totp', uid)
             sec.log_event(db, request, email=email, uid=uid, ok=True, step='password changed')
             messages.success(request, 'Password changed.')
@@ -157,5 +173,6 @@ def admin_account_security(request):
     return render(request, 'admin_account_security.html', {
         'events': sec.recent_events(db, email),
         'is_set_up': sec.is_set_up(account),
+        'require_2fa': sec.require_2fa(),
         'min_length': sec.MIN_PASSWORD_LENGTH,
     })

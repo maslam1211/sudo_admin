@@ -5,7 +5,7 @@
 <div class="st-page-head">
   <div>
     <h2>Account security</h2>
-    <p>Your sign-ins use your own password plus a code from the authenticator app on your iPhone. You're signed out after 30 minutes idle, or 12 hours at most.</p>
+    <p>Your sign-ins use your own password {% if require_2fa %}plus a code from the authenticator app on your iPhone{% endif %}. You're signed out after 30 minutes idle, or 12 hours at most.</p>
   </div>
 </div>
 
@@ -39,7 +39,7 @@
   </section>
 
   <section class="an-card">
-    <div class="an-card-head"><div><h3>Change password</h3><p>Needs your current password and a fresh code from your iPhone.</p></div></div>
+    <div class="an-card-head"><div><h3>Change password</h3><p>Needs your current password.{% if require_2fa %} Also a fresh code from your iPhone.{% endif %}</p></div></div>
     {% if is_set_up %}
     <form method="post" autocomplete="off">
       {% csrf_token %}
@@ -50,8 +50,10 @@
       <input class="form-control mb-2" id="new" type="password" name="new" autocomplete="new-password" minlength="{{ min_length }}" required>
       <label class="form-label" for="new2">Type it again</label>
       <input class="form-control mb-2" id="new2" type="password" name="new2" autocomplete="new-password" minlength="{{ min_length }}" required>
+      {% if require_2fa %}
       <label class="form-label" for="code">Authenticator code</label>
       <input class="form-control mb-3 st-mono" id="code" name="code" inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="000000" required>
+      {% endif %}
       <button class="btn btn-primary w-100" type="submit">Change password</button>
     </form>
     {% else %}
