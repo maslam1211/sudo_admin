@@ -175,6 +175,14 @@ def _get_fasttag_qr_layout(template_img):
     """
     template_rgb = template_img.convert('RGB')
     template_width, template_height = template_rgb.size
+
+    # New light poster (car.png, 1600 x 800 artwork): orange brackets span
+    # x 968-1528, y 120-680, so the QR sits in a fixed square inside them.
+    side = int(round(506 / 1600 * template_width))
+    qr_x = int(round(995 / 1600 * template_width))
+    qr_y = int(round(147 / 800 * template_height))
+    return (side, side), qr_x, qr_y
+
     pixels = template_rgb.load()
 
     def is_orange_xy(x, y):

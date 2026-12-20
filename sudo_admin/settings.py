@@ -440,6 +440,8 @@ LOGGING = {
     'root': {'handlers': ['console'], 'level': os.getenv('LOG_LEVEL', 'INFO')},
     'loggers': {
         'django': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
+        # Local debugging: print each request line ("POST /admin/manage-qrs/delete/... 302").
+        'django.server': {'handlers': ['console'], 'level': 'INFO' if DEBUG else 'WARNING', 'propagate': False},
     },
 }
 

@@ -722,6 +722,13 @@
 <script>
 // Auto-submit form when status filter changes
 document.addEventListener('DOMContentLoaded', function() {
+    // The delete dialogs sit inside the page layout, whose stacking context traps them *under*
+    // Bootstrap's dark backdrop (dialog looks greyed out and its buttons cannot be clicked).
+    // Moving them to <body> puts them above the backdrop.
+    ['deleteQrModal', 'bulkDeleteQrModal'].forEach(function (id) {
+        const el = document.getElementById(id);
+        if (el && el.parentElement !== document.body) document.body.appendChild(el);
+    });
     const themeSelect = document.getElementById('theme');
     if (themeSelect) { themeSelect.addEventListener('change', function() { document.getElementById('filterForm').submit(); }); }
     const statusSelect = document.getElementById('status');

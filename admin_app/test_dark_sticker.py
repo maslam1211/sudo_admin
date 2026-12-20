@@ -17,9 +17,9 @@ class DarkStickerTests(SimpleTestCase):
 
     def test_png_is_template_size_and_prints_100mm_wide(self):
         img = Image.open(io.BytesIO(dark_sticker.png_bytes(QR_ID)))
-        self.assertEqual(img.size, (1519, 786))
+        self.assertEqual(img.size, (1519, 759))
         self.assertAlmostEqual(img.size[0] / img.info['dpi'][0] * 25.4, 100, delta=0.5)
-        self.assertEqual(dark_sticker.print_size_mm(), [100.0, 51.7])
+        self.assertEqual(dark_sticker.print_size_mm(), [100.0, 50.0])
 
     def test_qr_is_white_on_black_with_logo_in_centre(self):
         qr = dark_sticker.render_qr(dark_sticker.scan_url(QR_ID), 448)

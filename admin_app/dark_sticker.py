@@ -24,8 +24,9 @@ TEMPLATE_PATH = os.path.join(_IMAGES, 'car_dark.png')
 LOGO_PATH = os.path.join(_IMAGES, 'qr_dark_logo.png')
 
 # QR square on car_dark.png (1519 × 786 px), measured from the approved artwork.
-# Fills the orange brackets (they span ~897-1473 × 100-676 px), centred in them.
-_QR_BOX = (925, 128, 520)  # left, top, side in px
+# Same printed size as the light sticker's QR (506 / 1600 of the width = 31.6 mm),
+# centred in the orange brackets (they span ~897-1473 × 100-676 px).
+_QR_BOX = (945, 148, 480)  # left, top, side in px
 _PRINT_WIDTH_MM = 100.0
 _SCALE = 4  # draw shapes 4× larger, then shrink, for smooth edges
 
@@ -56,7 +57,14 @@ def print_size_mm() -> list:
 
 @lru_cache(maxsize=1)
 def _template() -> Image.Image:
-    return Image.open(TEMPLATE_PATH).convert('RGB')
+    img = Image.open(TEMPLATE_PATH).convert('RGB')
+    # Trim the spare strip at the bottom so the poster is exactly 2:1 (100 x 50 mm),
+    # the same shape and size as the light sticker.
+    w, h = img.size
+    target_h = w // 2
+    if h > target_h:
+        img = img.crop((0, 0, w, target_h))
+    return img
 
 
 @lru_cache(maxsize=1)
