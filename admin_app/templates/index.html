@@ -1027,6 +1027,7 @@
   <script src="{% landing_asset 'js/signal.js' %}" defer></script>
   <script src="{% landing_asset 'js/find_vehicle.js' %}" defer></script>
   <script src="{% landing_asset 'js/feedback.js' %}" defer></script>
+  {% if lifetime_offer %}{% include 'includes/offer_popup.html' %}{% endif %}
 </body>
 
 </html>

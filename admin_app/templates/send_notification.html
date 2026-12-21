@@ -81,6 +81,7 @@
       function tryDismissNotifyPageLoading() {
         if (dismissed) return;
         if (!domReady || !pageLoaded) return;
+        if (!window.sdtSplashDone) { window.setTimeout(tryDismissNotifyPageLoading, 150); return; }
         var elapsed = Date.now() - startedAt;
         if (elapsed < MIN_MS) {
           window.setTimeout(tryDismissNotifyPageLoading, MIN_MS - elapsed + 20);
@@ -117,6 +118,7 @@
       }
 
       window.setTimeout(function () {
+        window.sdtSplashDone = true;
         pageLoaded = true;
         domReady = true;
         tryDismissNotifyPageLoading();
@@ -4695,63 +4697,8 @@
 
 <body class="notify-app sudo-mobile-flow{% if vehicle_lost_mode.is_lost_mode %} lost-mode-active{% endif %}" data-notify-terminal="{% if scanner_notify_show_terminal_sheet %}1{% else %}0{% endif %}"{% if vehicle_lost_mode.is_lost_mode %} data-lost-mode="1"{% endif %}>
   <div id="notifyPageLoadingOverlay" role="status" aria-live="polite" aria-busy="true" aria-label="Loading page">
-    <div class="notify-page-loading-inner">
-      <div id="notifyPageLoadingLottieMount" class="notify-page-loading-lottie-mount" aria-hidden="true"></div>
-    </div>
-    {% include 'includes/sudotag_loader.html' %}
+    {% include 'includes/scan_splash.html' %}
   </div>
-  <script>
-    (function initNotifyPageLoadingWheel() {
-      var mount = document.getElementById('notifyPageLoadingLottieMount');
-      if (!mount) return;
-      var wheelUrl = "{% url 'notify_sending_wheel_json' %}";
-
-      function showNotifyPageLoadingFallback() {
-        if (mount.querySelector('.notify-page-loading-css-fallback')) return;
-        mount.innerHTML = '';
-        var fb = document.createElement('div');
-        fb.className = 'notify-page-loading-css-fallback';
-        fb.setAttribute('aria-hidden', 'true');
-        mount.appendChild(fb);
-      }
-
-      function startNotifyPageLoadingWheel(LottieApi) {
-        try {
-          window.notifyPageLoadingAnim = LottieApi.loadAnimation({
-            container: mount,
-            renderer: 'svg',
-            loop: true,
-            autoplay: true,
-            path: wheelUrl
-          });
-        } catch (e) {
-          showNotifyPageLoadingFallback();
-        }
-      }
-
-      function loadNotifyPageLoadingLottieLib(cb) {
-        var existing = window.lottie || window.bodymovin;
-        if (existing) {
-          cb(existing);
-          return;
-        }
-        var attempts = 0;
-        var timer = window.setInterval(function () {
-          var L = window.lottie || window.bodymovin;
-          attempts += 1;
-          if (L) {
-            window.clearInterval(timer);
-            cb(L);
-          } else if (attempts > 120) {
-            window.clearInterval(timer);
-            showNotifyPageLoadingFallback();
-          }
-        }, 50);
-      }
-
-      loadNotifyPageLoadingLottieLib(startNotifyPageLoadingWheel);
-    })();
-  </script>
   {% csrf_token %}
   <!-- Header -->
   <header class="header sudo-app-header">

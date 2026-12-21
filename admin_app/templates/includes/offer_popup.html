@@ -1,0 +1,52 @@
+{# Founding-1000 popup on the home page. Switched on and off from the Product Price page. #}
+<style>
+  .fo { width: min(440px, calc(100vw - 32px)); padding: 0; border: 2px solid #FF7A1A; border-radius: 24px; background: radial-gradient(circle at 50% 0%, #3a1c08 0%, #14110F 62%); color: #fff; text-align: center; box-shadow: 0 0 60px rgba(255, 122, 26, .45); }
+  .fo::backdrop { background: rgba(0, 0, 0, .72); backdrop-filter: blur(4px); }
+  .fo[open] { animation: fo-in .5s cubic-bezier(.2, 1.4, .4, 1); }
+  .fo__body { padding: 34px 26px 28px; }
+  .fo__tag { display: inline-block; padding: 5px 14px; border-radius: 999px; background: #FF7A1A; color: #14110F; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .fo__num { margin: 14px 0 0; font-size: 84px; line-height: 1; font-weight: 800; background: linear-gradient(120deg, #FFD7A8, #FF7A1A 45%, #FFD7A8); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: fo-shine 2.4s linear infinite; }
+  .fo h2 { margin: 6px 0 10px; font-size: 24px; color: #fff; }
+  .fo p { margin: 0 0 18px; font-size: 15px; line-height: 1.5; color: rgba(255, 255, 255, .85); }
+  .fo__price { display: block; margin-bottom: 16px; font-size: 30px; font-weight: 800; }
+  .fo__price s { margin-right: 10px; font-size: 18px; font-weight: 500; opacity: .55; }
+  .fo__cta { display: block; padding: 14px; border-radius: 999px; background: linear-gradient(90deg, #FF7A1A, #FFAA45); color: #14110F; font-weight: 800; text-decoration: none; }
+  .fo__close { position: absolute; top: 10px; right: 12px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; font-size: 22px; line-height: 1; cursor: pointer; }
+  @keyframes fo-in { from { opacity: 0; transform: translateY(30px) scale(.9); } }
+  @keyframes fo-shine { to { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) { .fo[open], .fo__num { animation: none; } }
+</style>
+<dialog class="fo" id="foundingOffer" aria-labelledby="foundingOfferTitle">
+  <button type="button" class="fo__close" aria-label="Close offer">&times;</button>
+  <div class="fo__body">
+    <span class="fo__tag">🎉 Inauguration offer</span>
+    <div class="fo__num" aria-hidden="true">1000</div>
+    <h2 id="foundingOfferTitle">Join the Founding 1000</h2>
+    <p>Be one of our first 1000 customers and get a <strong>lifetime SudoTag subscription</strong>, on us. Buy once, stay connected for life.</p>
+    {% if tag_price %}<span class="fo__price">{% if tag_mrp %}<s>₹{{ tag_mrp|floatformat:0 }}</s>{% endif %}₹{{ tag_price|floatformat:0 }}</span>{% endif %}
+    <a class="fo__cta" href="{% url 'buy_now' %}">Claim my SudoTag</a>
+  </div>
+</dialog>
+<script>
+(function () {
+  var box = document.getElementById('foundingOffer');
+  if (!box || !box.showModal) return;
+  var KEY = 'sudotagFoundingOfferSeen';
+  try { if (sessionStorage.getItem(KEY)) return; } catch (e) {}
+  box.querySelector('.fo__close').addEventListener('click', function () { box.close(); });
+  box.addEventListener('click', function (e) { if (e.target === box) box.close(); });
+  /* Wait for the opening splash to finish so the two never overlap. */
+  var tries = 0;
+  var timer = setInterval(function () {
+    var intro = document.getElementById('stIntro');
+    var style = intro && getComputedStyle(intro);
+    var busy = style && style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+    if (busy && ++tries < 60) return;
+    clearInterval(timer);
+    setTimeout(function () {
+      box.showModal();
+      try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
+    }, 700);
+  }, 250);
+})();
+</script>

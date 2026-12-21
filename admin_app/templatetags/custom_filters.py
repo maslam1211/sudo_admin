@@ -26,6 +26,13 @@ def _landing_asset_mtime(relative_path):
 
 
 @register.simple_tag
+def splash_qr():
+    """Module grid for the opening animation's sudotag.com QR."""
+    from landing.views import SPLASH_QR_URL, _qr_matrix
+    return _qr_matrix(SPLASH_QR_URL)
+
+
+@register.simple_tag
 def landing_asset(relative_path):
     """Landing images/CSS/JS via Django — works when /static/ is stale on production."""
     relative_path = relative_path.replace('\\', '/').lstrip('/')

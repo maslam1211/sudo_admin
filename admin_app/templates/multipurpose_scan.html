@@ -84,6 +84,7 @@
       var startedAt = Date.now();
       function dismissPageLoading() {
         if (dismissed || !domReady || !pageLoaded) return;
+        if (!window.sdtSplashDone) { window.setTimeout(dismissPageLoading, 150); return; }
         var wait = 1200 - (Date.now() - startedAt);
         if (wait > 0) {
           window.setTimeout(dismissPageLoading, wait + 20);
@@ -110,6 +111,7 @@
         });
       }
       window.setTimeout(function () {
+        window.sdtSplashDone = true;
         pageLoaded = true;
         domReady = true;
         dismissPageLoading();
@@ -321,8 +323,7 @@
 </head>
 <body class="mp-flow mp-scan sudo-mobile-flow">
   <div id="mpPageLoading" role="status" aria-live="polite" aria-busy="true" aria-label="Loading">
-    <div id="mpPageWheel" class="mp-wheel-lottie" aria-hidden="true"></div>
-    {% include 'includes/sudotag_loader.html' %}
+    {% include 'includes/scan_splash.html' %}
   </div>
   <div id="mpBusy" role="status" aria-live="polite" aria-hidden="true">
     <div id="mpBusyWheel" class="mp-wheel-lottie" aria-hidden="true"></div>
