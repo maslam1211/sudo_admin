@@ -76,7 +76,7 @@
       var domReady = false;
       var pageLoaded = document.readyState === 'complete';
       var startedAt = Date.now();
-      var MIN_MS = 420;
+      var MIN_MS = 1200;
 
       function tryDismissNotifyPageLoading() {
         if (dismissed) return;
@@ -4698,6 +4698,7 @@
     <div class="notify-page-loading-inner">
       <div id="notifyPageLoadingLottieMount" class="notify-page-loading-lottie-mount" aria-hidden="true"></div>
     </div>
+    {% include 'includes/sudotag_loader.html' %}
   </div>
   <script>
     (function initNotifyPageLoadingWheel() {

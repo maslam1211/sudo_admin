@@ -5471,7 +5471,8 @@ def view_orders(request):
         if request.GET.get('export') == 'csv':
             return list_tools.csv_response('sudotag-orders', [
                 ('Order ID', 'id'), ('Date', 'timestamp'), ('Customer', 'fullName'), ('Phone', 'mobile'),
-                ('Item', 'selectedItem'), ('Qty', 'quantity'), ('Amount', 'amount'), ('Payment', 'paymentStatus'),
+                ('Item', 'selectedItem'), ('Sticker', lambda o: {'dark': 'Black', 'light': 'White'}.get(o.get('stickerTheme'), '')),
+                ('Qty', 'quantity'), ('Amount', 'amount'), ('Payment', 'paymentStatus'),
                 ('Payment ID', 'paymentId'), ('Status', 'status_text'), ('Vehicle', 'vehicleNumber'),
                 ('Address', 'address'), ('Source', lambda o: 'Website' if is_web(o) else 'App'),
             ], [x['order'] for x in orders_data])

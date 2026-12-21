@@ -55,6 +55,9 @@ def _checkout_pricing(db=None):
     settings = get_checkout_settings(db)
     product = dict(QR_PRODUCTS[DEFAULT_PRODUCT_KEY])
     product['price'] = settings['stickerUnitPrice']
+    mrp = settings.get('stickerMrp') or 0
+    product['lifetime_offer'] = settings.get('lifetimeOffer', False)
+    product['mrp'] = mrp if mrp > product['price'] else 0
     return product, settings['shippingCharge'], settings
 
 # Prefer letter-leading names (mirrors mobile ValidationUtils.validateName)

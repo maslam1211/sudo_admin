@@ -105,13 +105,20 @@
             </div>
           </div>
           {% else %}
+          {% if product.mrp %}
+          <span style="display:inline-block;margin:14px 0 8px;padding:5px 12px;border-radius:999px;background:#FF7A1A;color:#14110F;font-weight:700;font-size:13px;">Inauguration offer</span>
+          {% endif %}
           <div class="sx-price">
-            <span class="product-price__was" id="hero-unit-price-was" hidden aria-hidden="true"></span>
+            <span class="product-price__was" id="hero-unit-price-was"{% if not product.mrp %} hidden{% endif %}>{% if product.mrp %}₹{{ product.mrp|floatformat:0 }}{% endif %}</span>
             <span class="sx-price__amount" id="hero-unit-price">₹{{ product.price|floatformat:0 }}</span>
             <span class="sx-price__note" id="hero-shipping-note">
               {% if shipping_charge %}+ ₹{{ shipping_charge|floatformat:0 }} shipping{% else %}Free shipping{% endif %}
             </span>
           </div>
+
+          {% if product.lifetime_offer %}
+          <p style="margin:0 0 16px;padding:12px 16px;border-radius:12px;border:2px solid #FF7A1A;background:#14110F;color:#fff;font-weight:700;"><span style="display:block;color:#FF7A1A;font-size:1.2em;margin-bottom:4px;">🎉 Join the Founding 1000</span><span style="font-weight:500;">Be one of our first 1000 customers and get a lifetime SudoTag subscription, on us. Buy once, stay connected for life.</span></p>
+          {% endif %}
 
           <ul class="sx-badges" aria-label="Product highlights">
             <li><i class="bi bi-cloud-rain" aria-hidden="true"></i>Weather-ready</li>
@@ -297,7 +304,7 @@
                 <div>
                   <strong id="summary-product">{{ product.name }}</strong>
                   <span class="summary-unit-wrap" id="summary-unit-wrap">
-                    <span class="summary-price-was" id="summary-unit-was" hidden aria-hidden="true"></span>
+                    <span class="summary-price-was" id="summary-unit-was"{% if not product.mrp %} hidden{% endif %}>{% if product.mrp %}₹{{ product.mrp|floatformat:0 }}{% endif %}</span>
                     <span class="summary-price-now" id="summary-unit">₹{{ product.price|floatformat:0 }}</span>
                     <span class="summary-unit-suffix"> / unit</span>
                   </span>
@@ -428,6 +435,7 @@
       productKey: "{{ product.key|escapejs }}",
       productName: "{{ product.name|escapejs }}",
       productPrice: {{ product.price }},
+      productMrp: {{ product.mrp|default:0 }},
       logoUrl: "https://sudotag.com/logo.png",
       themeColor: "#FF7A1A",
       backdropColor: "#07080B"

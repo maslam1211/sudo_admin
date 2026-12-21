@@ -27,12 +27,16 @@ _QR_PATH_RE = re.compile(
 )
 
 
+# Short link printed on current stickers: HTTPS://SUDOTAG.COM/Q<16-char id>.
+_SHORT_QR_RE = re.compile(r'https?://[^/?#]+/[Qq]([A-Za-z0-9_-]{16})/?(?:[?#].*)?$', re.IGNORECASE)
+
+
 def extract_qr_id_from_scan(raw: str) -> str | None:
     """Accept a full notify/activate URL or a bare QR document id."""
     text = (raw or '').strip()
     if not text:
         return None
-    m = _QR_PATH_RE.search(text)
+    m = _QR_PATH_RE.search(text) or _SHORT_QR_RE.match(text)
     if m:
         return m.group(1)
     # Bare id (Firestore QR doc ids are typically alphanumeric)

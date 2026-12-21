@@ -96,6 +96,8 @@ def manage_product_price(request):
         try:
             sticker = float(request.POST.get('stickerUnitPrice'))
             shipping = float(request.POST.get('shippingCharge'))
+            raw_mrp = (request.POST.get('stickerMrp') or '').strip()
+            mrp = float(raw_mrp) if raw_mrp else None
         except (TypeError, ValueError):
             messages.error(request, 'Enter valid numbers for price and shipping.')
         else:
@@ -107,6 +109,8 @@ def manage_product_price(request):
                         db,
                         sticker_unit_price=sticker,
                         shipping_charge=shipping,
+                        sticker_mrp=mrp,
+                        lifetime_offer=request.POST.get('lifetimeOffer') == 'on',
                     )
                     messages.success(
                         request,

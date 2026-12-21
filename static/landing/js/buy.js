@@ -188,31 +188,22 @@
       heroUnit.textContent = discount > 0 ? moneyWhole(unitPrice) : moneyWhole(listUnit);
       heroUnit.classList.toggle('is-discounted', discount > 0);
     }
+    // Crossed-out price: the original price, else the list price when a coupon applies.
+    var mrp = Number(cfg.productMrp || 0);
+    var wasPrice = mrp > listUnit ? mrp : (discount > 0 ? listUnit : 0);
     if (heroWas) {
-      if (discount > 0) {
-        heroWas.hidden = false;
-        heroWas.setAttribute('aria-hidden', 'false');
-        heroWas.textContent = moneyWhole(listUnit);
-      } else {
-        heroWas.hidden = true;
-        heroWas.setAttribute('aria-hidden', 'true');
-        heroWas.textContent = '';
-      }
+      heroWas.hidden = !wasPrice;
+      heroWas.setAttribute('aria-hidden', wasPrice ? 'false' : 'true');
+      heroWas.textContent = wasPrice ? moneyWhole(wasPrice) : '';
     }
     if (summaryUnitNow) {
       summaryUnitNow.textContent = discount > 0 ? moneyWhole(unitPrice) : moneyWhole(listUnit);
       summaryUnitNow.classList.toggle('is-discounted', discount > 0);
     }
     if (summaryUnitWas) {
-      if (discount > 0) {
-        summaryUnitWas.hidden = false;
-        summaryUnitWas.setAttribute('aria-hidden', 'false');
-        summaryUnitWas.textContent = moneyWhole(listUnit);
-      } else {
-        summaryUnitWas.hidden = true;
-        summaryUnitWas.setAttribute('aria-hidden', 'true');
-        summaryUnitWas.textContent = '';
-      }
+      summaryUnitWas.hidden = !wasPrice;
+      summaryUnitWas.setAttribute('aria-hidden', wasPrice ? 'false' : 'true');
+      summaryUnitWas.textContent = wasPrice ? moneyWhole(wasPrice) : '';
     }
     if (summaryUnitWrap) {
       summaryUnitWrap.classList.toggle('is-discounted', discount > 0);

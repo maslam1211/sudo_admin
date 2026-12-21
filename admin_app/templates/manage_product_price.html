@@ -91,7 +91,21 @@
           <input type="number" class="form-control" id="stickerUnitPrice" name="stickerUnitPrice"
                  min="0" step="1" required
                  value="{{ settings.stickerUnitPrice|floatformat:0 }}">
-          <p class="pp-help">Unit price per sticker before any coupon.</p>
+          <p class="pp-help">Unit price per sticker before any coupon. Used on the website and in the app.</p>
+        </div>
+        <div class="col-md-6 pp-field">
+          <label for="stickerMrp">Original price, shown crossed out (₹)</label>
+          <input type="number" class="form-control" id="stickerMrp" name="stickerMrp"
+                 min="0" step="1"
+                 value="{{ settings.stickerMrp|floatformat:0 }}">
+          <p class="pp-help">Shown only when it is higher than the product price. Enter 0 to hide it.</p>
+        </div>
+        <div class="col-12 pp-field">
+          <label class="d-flex align-items-center gap-2">
+            <input type="checkbox" name="lifetimeOffer" {% if settings.lifetimeOffer %}checked{% endif %}>
+            Show the lifetime subscription offer
+          </label>
+          <p class="pp-help">"🎉 Join the Founding 1000" box. Untick after 1000 customers.</p>
         </div>
         <div class="col-md-6 pp-field">
           <label for="shippingCharge">Shipping charge (₹) *</label>

@@ -88,6 +88,9 @@ def _buying_fields(data: dict | None) -> dict:
     }
 
 
+DEFAULT_STICKER_MRP = 799.0
+
+
 def get_checkout_settings(db) -> dict:
     """Return sticker unit price, shipping, and whether web buying is open."""
     try:
@@ -99,6 +102,8 @@ def get_checkout_settings(db) -> dict:
             settings = {
                 'stickerUnitPrice': max(0.0, price),
                 'shippingCharge': max(0.0, shipping),
+                'stickerMrp': max(0.0, float(data.get('stickerMrp', DEFAULT_STICKER_MRP))),
+                'lifetimeOffer': data.get('lifetimeOffer') is True,
             }
             settings.update(_buying_fields(data))
             return settings
@@ -107,17 +112,28 @@ def get_checkout_settings(db) -> dict:
     settings = {
         'stickerUnitPrice': DEFAULT_STICKER_PRICE,
         'shippingCharge': DEFAULT_SHIPPING_CHARGE,
+        'stickerMrp': DEFAULT_STICKER_MRP,
+        'lifetimeOffer': False,
     }
     settings.update(_buying_fields(None))
     return settings
 
 
-def save_checkout_settings(db, *, sticker_unit_price: float, shipping_charge: float) -> dict:
+def save_checkout_settings(db, *, sticker_unit_price: float, shipping_charge: float,
+                           sticker_mrp: float | None = None,
+                           lifetime_offer: bool | None = None) -> dict:
     payload = {
         'stickerUnitPrice': max(0.0, float(sticker_unit_price)),
         'shippingCharge': max(0.0, float(shipping_charge)),
         'updatedAt': firestore.SERVER_TIMESTAMP,
     }
+    # The app and the payment server charge from currentCustomerPrice.
+    if float(sticker_unit_price) > 0:
+        payload['currentCustomerPrice'] = float(sticker_unit_price)
+    if sticker_mrp is not None:
+        payload['stickerMrp'] = max(0.0, float(sticker_mrp))
+    if lifetime_offer is not None:
+        payload['lifetimeOffer'] = bool(lifetime_offer)
     db.collection(SETTINGS_COLLECTION).document(SETTINGS_DOC_ID).set(payload, merge=True)
     _sync_to_postgres(db, settings_doc=True)
     return get_checkout_settings(db)

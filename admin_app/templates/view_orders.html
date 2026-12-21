@@ -285,6 +285,7 @@
                             {% if entry.order.selectedItem == "sticker" %}SudoTag QR{% else %}{{ entry.order.selectedItem|default:"-" }}{% endif %}
                         </div>
                         <div class="text-muted small">Qty: {{ entry.order.quantity|default:1 }}</div>
+                        {% if entry.order.stickerTheme %}<div class="small"><span class="badge {% if entry.order.stickerTheme == 'dark' %}bg-dark{% else %}bg-light text-dark border{% endif %}">{% if entry.order.stickerTheme == 'dark' %}Black{% else %}White{% endif %} sticker</span></div>{% endif %}
                         <div class="text-success fw-bold">₹{{ entry.order.amount|default:0 }}</div>
                         {% if entry.order.source == "website" or entry.order.placedVia == "Website" %}
                         <div class="text-muted small mt-1"><i class="fas fa-globe me-1"></i>Ordered via website</div>
