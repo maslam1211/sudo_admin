@@ -287,3 +287,14 @@ body.checkout-loader-open { overflow: hidden; }
 .sx-proof { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; font-size: 14px; color: var(--text-lo); }
 .sx-proof i { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 229, 168, .12); color: var(--safe); }
 .sx-proof b { color: var(--text-hi); font-weight: 700; }
+
+/* sticker colour choice */
+.sx-style { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0 0; padding: 0; border: 0; }
+.sx-style legend { margin-bottom: 8px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--text-lo); }
+.sx-style label { position: relative; cursor: pointer; }
+.sx-style input { position: absolute; opacity: 0; pointer-events: none; }
+.sx-style span { display: block; padding: 8px; border: 2px solid rgba(128, 128, 128, .28); border-radius: 14px; text-align: center; font-weight: 600; color: var(--text-hi); }
+.sx-style img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; margin-bottom: 6px; border-radius: 8px; }
+.sx-style input:checked + span { border-color: #FF7A1A; }
+.sx-style input:focus-visible + span { outline: 2px solid #FF7A1A; outline-offset: 2px; }
+.sx-line__style { display: block; font-size: 13px; color: var(--text-lo); }

@@ -473,6 +473,7 @@
       country: fieldValue('country').trim() || 'India',
       vehicleNumber: fieldValue('vehicleNumber').trim(),
       selectedItem: product.key,
+      stickerTheme: (document.querySelector('input[name="stickerTheme"]:checked') || {}).value || 'light',
       quantity: parseInt(qtyInput.value, 10) || 1,
       couponCode: appliedCoupon ? (appliedCoupon.code || getCouponCodeValue()) : getCouponCodeValue(),
       deliveryLocation: deliveryLocation,

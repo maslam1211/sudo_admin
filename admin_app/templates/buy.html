@@ -25,7 +25,7 @@
   <link href="https://fonts.googleapis.com" rel="preconnect">
   <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="preload" as="image" href="{% landing_asset 'img/sudotag-sticker.webp' %}" type="image/webp">
+  <link rel="preload" as="image" href="{% landing_asset 'img/sticker-white.webp' %}" type="image/webp">
 
   <link href="{% static 'landing/vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
   <link href="{% landing_asset 'css/signal.css' %}" rel="stylesheet">
@@ -68,12 +68,12 @@
             <span class="sx-stage__grid" aria-hidden="true"></span>
             <button type="button" class="sx-media" id="product-zoom-trigger"
                     aria-label="View the SudoTag sticker, tap to zoom"
-                    data-full-src="{% landing_asset 'img/sudotag-sticker.png' %}">
+                    data-full-src="{% landing_asset 'img/sticker-white.png' %}">
               <span class="sx-media__card" data-tilt>
                 <span class="st-pulse" aria-hidden="true"><i></i><i></i><i></i></span>
-                <img src="{% landing_asset 'img/sudotag-sticker.webp' %}"
+                <img src="{% landing_asset 'img/sticker-white.webp' %}"
                      alt="SudoTag vehicle QR sticker"
-                     width="1181" height="591" decoding="async" fetchpriority="high"
+                     width="1600" height="800" decoding="async" fetchpriority="high"
                      class="sx-media__img" id="product-main-img">
                 <span class="sx-media__sweep" aria-hidden="true"></span>
                 <span class="sx-media__glare" aria-hidden="true"></span>
@@ -82,8 +82,8 @@
             </button>
           </div>
           <div class="sx-thumbs" role="group" aria-label="Product views">
-            <button type="button" class="sx-thumb is-on" data-src="{% landing_asset 'img/sudotag-sticker.webp' %}" data-full="{% landing_asset 'img/sudotag-sticker.png' %}" aria-label="Sticker front">
-              <img src="{% landing_asset 'img/sudotag-sticker.webp' %}" alt="" width="1181" height="591" loading="lazy">
+            <button type="button" class="sx-thumb is-on" data-src="{% landing_asset 'img/sticker-white.webp' %}" data-full="{% landing_asset 'img/sticker-white.png' %}" aria-label="Sticker front">
+              <img src="{% landing_asset 'img/sticker-white.webp' %}" alt="" width="1600" height="800" loading="lazy">
             </button>
             <button type="button" class="sx-thumb" data-src="{% landing_asset 'img/sudotag-windshield-tag.png' %}" data-full="{% landing_asset 'img/sudotag-windshield-tag.png' %}" aria-label="Sticker on a windshield">
               <img src="{% landing_asset 'img/sudotag-windshield-tag.png' %}" alt="" width="800" height="500" loading="lazy">
@@ -126,6 +126,20 @@
             <li><i class="bi bi-eye-slash" aria-hidden="true"></i>Number stays private</li>
             <li><i class="bi bi-truck" aria-hidden="true"></i>Doorstep delivery</li>
           </ul>
+
+          <fieldset class="sx-style">
+            <legend>Choose your sticker</legend>
+            <label>
+              <input type="radio" name="stickerTheme" value="light" form="checkout-form" checked
+                     data-img="{% landing_asset 'img/sticker-white.webp' %}" data-full="{% landing_asset 'img/sticker-white.png' %}">
+              <span><img src="{% landing_asset 'img/sticker-white.webp' %}" alt="" width="1600" height="800">White</span>
+            </label>
+            <label>
+              <input type="radio" name="stickerTheme" value="dark" form="checkout-form"
+                     data-img="{% landing_asset 'img/sticker-black.webp' %}" data-full="{% landing_asset 'img/sticker-black.png' %}">
+              <span><img src="{% landing_asset 'img/sticker-black.webp' %}" alt="" width="1519" height="759">Black</span>
+            </label>
+          </fieldset>
 
           <div class="sx-buyrow">
             <div class="sx-qty" role="group" aria-labelledby="qty-label">
@@ -300,9 +314,10 @@
                 <h2 id="summary-heading">Order summary</h2>
               </header>
               <div class="summary-product-line sx-line">
-                <span class="sx-line__img"><img src="{% landing_asset 'img/sudotag-sticker.webp' %}" alt="" width="1181" height="591" loading="lazy" decoding="async"></span>
+                <span class="sx-line__img"><img src="{% landing_asset 'img/sticker-white.webp' %}" alt="" width="1600" height="800" loading="lazy" decoding="async"></span>
                 <div>
                   <strong id="summary-product">{{ product.name }}</strong>
+                  <span class="sx-line__style" id="summary-sticker">White sticker</span>
                   <span class="summary-unit-wrap" id="summary-unit-wrap">
                     <span class="summary-price-was" id="summary-unit-was"{% if not product.mrp %} hidden{% endif %}>{% if product.mrp %}₹{{ product.mrp|floatformat:0 }}{% endif %}</span>
                     <span class="summary-price-now" id="summary-unit">₹{{ product.price|floatformat:0 }}</span>

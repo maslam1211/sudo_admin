@@ -19,6 +19,22 @@
     });
   });
 
+  /* White / Black choice: show the chosen design in the gallery and summary */
+  $$('input[name="stickerTheme"]').forEach(function (radio) {
+    radio.addEventListener('change', function () {
+      var img = radio.getAttribute('data-img'), full = radio.getAttribute('data-full');
+      var front = $('.sx-thumb'), line = $('.sx-line__img img'), note = $('#summary-sticker');
+      if (front) {
+        front.setAttribute('data-src', img);
+        front.setAttribute('data-full', full);
+        $('img', front).src = img;
+        front.click();
+      }
+      if (line) line.src = img;
+      if (note) note.textContent = (radio.value === 'dark' ? 'Black' : 'White') + ' sticker';
+    });
+  });
+
   /* Pack shortcuts drive the real quantity input (buy.js recalculates) */
   var qty = $('#quantity'), packs = $$('.sx-packs [data-pack]');
   function syncPacks() {
