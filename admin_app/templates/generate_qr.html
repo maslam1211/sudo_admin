@@ -208,7 +208,7 @@
     </div>
     <div class="gq-preview-stage">
       <div class="gq-preview-art" id="previewArt">
-        <img id="previewImg" src="{% static 'images/car.png' %}" alt="Sticker preview">
+        <img id="previewImg" src="{% static 'images/car.png' %}?v=20261221" alt="Sticker preview">
       </div>
     </div>
     <dl class="st-kv gq-preview-facts mb-0" id="previewFacts"></dl>
@@ -482,8 +482,8 @@ document.addEventListener('DOMContentLoaded', function() {
     if (!form) return;
 
     const STANDARD = {
-        user: { img: "{% static 'images/car.png' %}", facts: [['Print size', '100 × 50 mm'], ['QR placement', 'Inside the orange brackets']] },
-        user_dark: { img: "{% static 'images/car_dark.png' %}", facts: [['Print size', '100 × 51.7 mm'], ['QR placement', 'Inside the orange brackets'], ['Colour', 'Dark']] },
+        user: { img: "{% static 'images/car.png' %}?v=20261221", facts: [['Print size', '100 × 50 mm'], ['QR placement', 'Inside the orange brackets']] },
+        user_dark: { img: "{% static 'images/car_dark.png' %}?v=20261221", facts: [['Print size', '100 × 50 mm'], ['QR placement', 'Inside the orange brackets'], ['Colour', 'Dark']] },
         multipurpose: { img: "{% static 'images/multipurpose_qr.png' %}", facts: [['Print size', '80 × 80 mm'], ['QR placement', 'Centred in the white frame']] },
     };
     const PURPOSE_LABEL = { user: 'Vehicle sticker', multipurpose: 'Smart Tag' };
