@@ -106,7 +106,7 @@
           </div>
           {% else %}
           {% if product.mrp %}
-          <span style="display:inline-block;margin:14px 0 8px;padding:5px 12px;border-radius:999px;background:#FF7A1A;color:#14110F;font-weight:700;font-size:13px;">Inauguration offer</span>
+          <span style="display:inline-block;margin:14px 0 8px;padding:5px 12px;border-radius:999px;background:#FF7A1A;color:#14110F;font-weight:700;font-size:13px;">Inauguration offer{% if product.off_percent %} · {{ product.off_percent }}% OFF{% endif %}</span>
           {% endif %}
           <div class="sx-price">
             <span class="product-price__was" id="hero-unit-price-was"{% if not product.mrp %} hidden{% endif %}>{% if product.mrp %}₹{{ product.mrp|floatformat:0 }}{% endif %}</span>

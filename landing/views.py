@@ -64,13 +64,14 @@ def index(request):
     except Exception:
         approved_feedbacks = []
 
-    tag_price = tag_shipping = tag_mrp = None
+    tag_price = tag_shipping = tag_mrp = tag_off = None
     lifetime_offer = False
     try:
         from admin_app.checkout_views import _checkout_pricing
         product, tag_shipping, _settings = _checkout_pricing()
         tag_price = product.get('price')
         tag_mrp = product.get('mrp')
+        tag_off = product.get('off_percent')
         lifetime_offer = _settings.get('lifetimeOffer', False) and _settings.get('buyingOpen', True)
     except Exception:
         tag_price = tag_shipping = None
@@ -79,6 +80,7 @@ def index(request):
         'tag_price': tag_price,
         'tag_shipping': tag_shipping,
         'tag_mrp': tag_mrp,
+        'tag_off': tag_off,
         'lifetime_offer': lifetime_offer,
         'banner_ads': _landing_banner_ads(request),
         'public_lookup_url': reverse('public_lookup_vehicle'),

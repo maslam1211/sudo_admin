@@ -19,11 +19,11 @@
 <dialog class="fo" id="foundingOffer" aria-labelledby="foundingOfferTitle">
   <button type="button" class="fo__close" aria-label="Close offer">&times;</button>
   <div class="fo__body">
-    <span class="fo__tag">🎉 Inauguration offer</span>
+    <span class="fo__tag">🎉 Inauguration offer{% if tag_off %} · {{ tag_off }}% OFF{% endif %}</span>
     <div class="fo__num" aria-hidden="true">1000</div>
     <h2 id="foundingOfferTitle">Join the Founding 1000</h2>
     <p>Be one of our first 1000 customers and get a <strong>lifetime SudoTag subscription</strong>, on us. Buy once, stay connected for life.</p>
-    {% if tag_price %}<span class="fo__price">{% if tag_mrp %}<s>₹{{ tag_mrp|floatformat:0 }}</s>{% endif %}₹{{ tag_price|floatformat:0 }}</span>{% endif %}
+    {% if tag_price %}<span class="fo__price">{% if tag_mrp %}<s>₹{{ tag_mrp|floatformat:0 }}</s>{% endif %}₹{{ tag_price|floatformat:0 }}{% if tag_off %} <small style="font-size:14px;color:#FFAA45;">Save {{ tag_off }}%</small>{% endif %}</span>{% endif %}
     <a class="fo__cta" href="{% url 'buy_now' %}">Claim my SudoTag</a>
   </div>
 </dialog>

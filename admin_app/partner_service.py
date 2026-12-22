@@ -22,14 +22,14 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 
 DEFAULT_CONFIG = {
     'enabled': True,
-    'commissionPerTag': 111,
+    'commissionPerTag': 70,
     'holdDays': 7,
     'minWithdrawal': 500,
     'targetDays': None,
     'targets': [
-        {'key': 'starter', 'name': 'Starter', 'tags': 10, 'bonus': 1250},
-        {'key': 'growth', 'name': 'Growth', 'tags': 50, 'bonus': 7500},
-        {'key': 'premium', 'name': 'Premium', 'tags': 100, 'bonus': 20000},
+        {'key': 'starter', 'name': 'Starter', 'tags': 10, 'bonus': 0},
+        {'key': 'growth', 'name': 'Growth', 'tags': 50, 'bonus': 0},
+        {'key': 'premium', 'name': 'Premium', 'tags': 100, 'bonus': 0},
     ],
 }
 

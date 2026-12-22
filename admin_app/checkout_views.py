@@ -58,6 +58,7 @@ def _checkout_pricing(db=None):
     mrp = settings.get('stickerMrp') or 0
     product['lifetime_offer'] = settings.get('lifetimeOffer', False)
     product['mrp'] = mrp if mrp > product['price'] else 0
+    product['off_percent'] = round((product['mrp'] - product['price']) * 100 / product['mrp']) if product['mrp'] else 0
     return product, settings['shippingCharge'], settings
 
 # Prefer letter-leading names (mirrors mobile ValidationUtils.validateName)
