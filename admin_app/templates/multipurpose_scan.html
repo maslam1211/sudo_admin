@@ -85,7 +85,7 @@
       function dismissPageLoading() {
         if (dismissed || !domReady || !pageLoaded) return;
         if (!window.sdtSplashDone) { window.setTimeout(dismissPageLoading, 150); return; }
-        var wait = 1200 - (Date.now() - startedAt);
+        var wait = 500 - (Date.now() - startedAt);
         if (wait > 0) {
           window.setTimeout(dismissPageLoading, wait + 20);
           return;
