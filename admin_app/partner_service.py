@@ -22,7 +22,7 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 
 DEFAULT_CONFIG = {
     'enabled': True,
-    'commissionPerTag': 70,
+    'commissionPerTag': 100,
     'holdDays': 7,
     'minWithdrawal': 500,
     'targetDays': None,
