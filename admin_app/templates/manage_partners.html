@@ -241,6 +241,7 @@
         <div class="form-check form-switch mb-3">
             <input class="form-check-input" type="checkbox" name="enabled" id="enabled" {% if config.enabled %}checked{% endif %}>
             <label class="form-check-label" for="enabled">Accept new partner applications</label>
+            <div class="form-text">Off: the app shows "Coming soon" on Become a Partner. Existing partners and applicants are not affected.</div>
         </div>
         <div class="row g-3">
             <div class="col-md-3"><label class="form-label small">Commission per tag (₹)</label><input class="form-control" type="number" name="commissionPerTag" value="{{ config.commissionPerTag }}" min="1" required></div>
