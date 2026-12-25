@@ -3,114 +3,93 @@
 {% block page_title %}{{ lead.name }}{% endblock %}
 
 {% block content %}
-{% include 'includes/sales_styles.html' %}
-<div class="sl">
+<style>
+    .sl-panel { background:#fff; border:1px solid #e5e7eb; border-radius:.75rem; margin-bottom:1.25rem; }
+    .sl-panel h6 { margin:0; padding:.85rem 1.1rem; border-bottom:1px solid #e5e7eb; font-weight:600; background:#f8fafc; border-radius:.75rem .75rem 0 0; }
+    .sl-body { padding:1.1rem; }
+    .sl-badge { font-size:.75rem; padding:.2rem .6rem; border-radius:999px; font-weight:600; background:#f1f5f9; color:#475569; }
+    .sl-new{background:#dbeafe;color:#1e40af}.sl-interested{background:#dcfce7;color:#166534}.sl-follow_up{background:#fef3c7;color:#92400e}
+    .sl-quoted{background:#e0e7ff;color:#3730a3}.sl-activated{background:#86efac;color:#14532d}.sl-not_reachable{background:#ffedd5;color:#9a3412}.sl-won{background:#bbf7d0;color:#14532d}
+    .sl-call { border-left:3px solid #e5e7eb; padding:.4rem .8rem; margin-bottom:.6rem; font-size:.85rem; }
+    .sl-call.miss { border-color:#fb923c; }
+</style>
 {% for message in messages %}<div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}
-<p class="mb-2"><a href="{% url 'sales_home' %}" class="text-decoration-none"><i class="fas fa-arrow-left me-1"></i>Sales &amp; Leads</a></p>
-
-<div class="sl-card"><div class="sl-body sl-hero">
-    <span class="sl-av">{{ lead.name|slice:":1"|upper }}</span>
-    <div class="grow">
-        <h2>{{ lead.name }}</h2>
-        <div class="meta">
-            <span class="sl-badge sl-{{ lead.status }}">{{ lead.get_status_display }}</span>
-            <span>{{ lead.phone }}</span>{% if lead.city %}<span>· {{ lead.city }}</span>{% endif %}{% if lead.source %}<span>· via {{ lead.source }}</span>{% endif %}
-            {% if lead.assigned_to %}<span>· <i class="far fa-user"></i> {{ lead.assigned_to }}</span>{% endif %}
-        </div>
-        <div class="meta mt-1">
-            {% if lead.attempts %}<span class="text-warning-emphasis">Not picked {{ lead.attempts }}× in a row{% if lead.attempts >= 3 %} — consider giving up or checking the number{% endif %}</span>{% endif %}
-            {% if lead.next_follow_up %}<span class="{% if lead.next_follow_up <= now %}sl-late{% endif %}"><i class="far fa-clock"></i> Next call: {{ lead.next_follow_up|date:"d M, h:i A" }}</span>{% endif %}
-        </div>
-    </div>
-    <div class="d-flex gap-2 flex-wrap">
-        <a class="btn btn-primary" href="tel:+91{{ lead.phone }}"><i class="fas fa-phone me-1"></i>Call {{ lead.phone }}</a>
-        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#saleModal"><i class="fas fa-tag me-1"></i>Record sale</button>
-        {% if lead.status == 'won' %}<form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="action" value="activate"><button class="btn btn-outline-success">Mark tag activated</button></form>{% endif %}
-    </div>
-</div></div>
+<p><a href="{% url 'sales_home' %}">&larr; Sales &amp; Leads</a></p>
 
 <div class="row g-3">
   <div class="col-lg-7">
-    <div class="sl-card"><div class="sl-card-h"><i class="fas fa-phone-volume text-primary"></i>Log a call</div><div class="sl-body">
+    <div class="sl-panel"><h6>Log a call</h6><div class="sl-body">
+      <div class="mb-3 d-flex flex-wrap gap-3 align-items-center">
+        <a class="btn btn-primary" href="tel:+91{{ lead.phone }}"><i class="fas fa-phone me-1"></i>Call {{ lead.phone }}</a>
+        <span class="sl-badge sl-{{ lead.status }}">{{ lead.get_status_display }}</span>
+        {% if lead.status == 'won' %}<form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="action" value="activate"><button class="btn btn-outline-success btn-sm">Mark tag activated</button></form>{% endif %}
+        {% if lead.attempts %}<span class="text-warning-emphasis small">Not picked {{ lead.attempts }}× in a row{% if lead.attempts >= 3 %} — consider giving up or checking the number{% endif %}</span>{% endif %}
+        {% if lead.next_follow_up %}<span class="small {% if lead.next_follow_up <= now %}text-danger fw-semibold{% else %}text-muted{% endif %}">Next call: {{ lead.next_follow_up|date:"d M, h:i A" }}</span>{% endif %}
+      </div>
       <form method="post">{% csrf_token %}<input type="hidden" name="action" value="call">
-        <label class="form-label fw-semibold small">What happened?</label>
-        <div class="sl-outcomes" id="outcome">
-          <div class="sl-og">Spoke to them</div>
-          <div class="sl-oc">{% for k, v in outcomes %}{% if k == 'interested' or k == 'quoted' or k == 'callback' or k == 'declined' %}<span><input type="radio" name="outcome" value="{{ k }}" id="oc-{{ k }}" required><label for="oc-{{ k }}">{{ v|cut:"Spoke: "|capfirst }}</label></span>{% endif %}{% endfor %}</div>
-          <div class="sl-og">Could not talk</div>
-          <div class="sl-oc">{% for k, v in outcomes %}{% if k == 'not_picked' or k == 'busy' or k == 'switched_off' or k == 'wrong_number' %}<span><input type="radio" name="outcome" value="{{ k }}" id="oc-{{ k }}" required><label for="oc-{{ k }}">{{ v }}</label></span>{% endif %}{% endfor %}</div>
-        </div>
-        <div class="row g-3 mt-1">
-          <div class="col-md-7"><label class="form-label fw-semibold small">Next call <span class="text-muted fw-normal" id="fuHint">(optional)</span></label>
-            <input class="form-control" type="datetime-local" name="next_follow_up" id="nextCall">
-            <div class="sl-quick" id="quick"><button type="button" data-h="2">In 2 hours</button><button type="button" data-d="1">Tomorrow 10 AM</button><button type="button" data-d="3">In 3 days</button><button type="button" data-d="7">Next week</button></div></div>
-          <div class="col-12"><label class="form-label fw-semibold small">Notes</label><textarea class="form-control" name="notes" rows="2" maxlength="2000" placeholder="What did they say?"></textarea></div>
-          <div class="col-12 d-flex align-items-center gap-3"><button class="btn btn-success"><i class="fas fa-check me-1"></i>Save call</button>
-            <span class="sl-sub" id="retryHint"></span></div>
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label">What happened?</label>
+            <select class="form-select" name="outcome" id="outcome" required><option value="">Choose…</option>
+            {% for k, v in outcomes %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+          <div class="col-md-6"><label class="form-label">Next call <small class="text-muted" id="fuHint">(optional)</small></label>
+            <input class="form-control" type="datetime-local" name="next_follow_up"></div>
+          <div class="col-12"><label class="form-label">Notes</label><textarea class="form-control" name="notes" rows="2" maxlength="2000"></textarea></div>
+          <div class="col-12"><button class="btn btn-success">Save call</button>
+            <span class="text-muted small ms-2" id="retryHint"></span></div>
         </div>
       </form>
     </div></div>
 
-    <div class="sl-card"><div class="sl-card-h"><i class="fas fa-clock-rotate-left"></i>Call history<span class="cnt">{{ calls|length }}</span></div><div class="sl-body">
+    <div class="sl-panel"><h6>Call history ({{ calls|length }})</h6><div class="sl-body">
       {% for c in calls %}<div class="sl-call {% if c.outcome in 'not_picked busy switched_off' %}miss{% endif %}">
-        <strong>{{ c.get_outcome_display }}</strong> <span class="sl-sub">· {{ c.called_at|date:"d M Y, h:i A" }} · {{ c.called_by }}</span>
+        <strong>{{ c.get_outcome_display }}</strong> <span class="text-muted">· {{ c.called_at|date:"d M Y, h:i A" }} · {{ c.called_by }}</span>
         {% if c.notes %}<div>{{ c.notes|linebreaksbr }}</div>{% endif %}</div>
-      {% empty %}<div class="sl-empty"><i class="fas fa-phone"></i>No calls yet. Make the first call and log it here.</div>{% endfor %}
+      {% empty %}<div class="text-muted">No calls yet.</div>{% endfor %}
     </div></div>
   </div>
 
   <div class="col-lg-5">
-    <div class="sl-card"><div class="sl-card-h"><i class="fas fa-tags text-success"></i>Tags sold to this lead<span class="cnt">{{ sales|length }}</span></div><div class="sl-body">
-      {% for s in sales %}<div class="sl-sale"><strong>{% if s.is_bulk %}Bulk · {% endif %}{{ s.quantity }} tag{{ s.quantity|pluralize }} · ₹{{ s.total }}</strong> <span class="sl-sub">· {{ s.get_payment_mode_display }} · {{ s.sold_on|date:"d M Y" }}</span>
-        <div class="sl-sub">{{ s.style_summary }} · ₹{{ s.unit_price }} each{% if s.shipping_charge %} + ₹{{ s.shipping_charge }} shipping{% endif %}</div>
-        {% if s.tags.all %}<div class="sl-sub">{% for t in s.tags.all|slice:":8" %}<code>{{ t.qr_id }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}{% if s.tags.all|length > 8 %} +{{ s.tags.all|length|add:"-8" }} more{% endif %}</div>{% endif %}</div>
-      {% empty %}<div class="sl-empty py-3"><i class="fas fa-tag"></i>Nothing sold yet.</div>{% endfor %}
-      <button class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#saleModal"><i class="fas fa-plus me-1"></i>Record sale</button>
+    <div class="sl-panel"><h6>Tags sold to this lead</h6><div class="sl-body">
+      {% for s in sales %}<div class="mb-2 small"><strong>{% if s.is_bulk %}Bulk · {% endif %}{{ s.quantity }} tag{{ s.quantity|pluralize }} · ₹{{ s.total }}</strong> · {{ s.get_payment_mode_display }}
+        <span class="text-muted">· {{ s.sold_on|date:"d M Y" }}</span>
+        <div class="text-muted">{{ s.style_summary }} · ₹{{ s.unit_price }} each{% if s.shipping_charge %} + ₹{{ s.shipping_charge }} shipping{% endif %}</div>
+        {% if s.tags.all %}<div class="text-muted">{% for t in s.tags.all|slice:":8" %}<code>{{ t.qr_id }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}{% if s.tags.all|length > 8 %} +{{ s.tags.all|length|add:"-8" }} more{% endif %}</div>{% endif %}</div>
+      {% empty %}<div class="text-muted small mb-2">Nothing sold yet.</div>{% endfor %}
+      <button class="btn btn-success btn-sm" data-bs-toggle="collapse" data-bs-target="#saleForm"><i class="fas fa-tag me-1"></i>Record sale</button>
+      <form method="post" id="saleForm" class="collapse mt-3">{% csrf_token %}<input type="hidden" name="action" value="sale">
+        <div class="row g-2">
+          {% include "includes/sales_sale_fields.html" with uid="l" %}
+          <div class="col-12"><button class="btn btn-success btn-sm">Save order</button></div>
+        </div>
+      </form>
     </div></div>
 
-    <div class="sl-card"><div class="sl-card-h"><i class="fas fa-id-card"></i>Lead details</div><div class="sl-body">
+    <div class="sl-panel"><h6>Lead details</h6><div class="sl-body">
       <form method="post">{% csrf_token %}<input type="hidden" name="action" value="edit">
-        <div class="mb-2"><label class="form-label small fw-semibold">Name</label><input class="form-control" name="name" value="{{ lead.name }}" required></div>
-        <div class="mb-2"><label class="form-label small fw-semibold">Mobile</label><input class="form-control" name="phone" value="{{ lead.phone }}" required></div>
-        <div class="row g-2 mb-2"><div class="col-6"><label class="form-label small fw-semibold">City</label><input class="form-control" name="city" value="{{ lead.city }}"></div>
-          <div class="col-6"><label class="form-label small fw-semibold">Source</label><input class="form-control" name="source" value="{{ lead.source }}"></div></div>
-        <div class="mb-2"><label class="form-label small fw-semibold">Assigned to</label>
+        <div class="mb-2"><label class="form-label small">Name</label><input class="form-control" name="name" value="{{ lead.name }}" required></div>
+        <div class="mb-2"><label class="form-label small">Mobile</label><input class="form-control" name="phone" value="{{ lead.phone }}" required></div>
+        <div class="row g-2 mb-2"><div class="col-6"><label class="form-label small">City</label><input class="form-control" name="city" value="{{ lead.city }}"></div>
+          <div class="col-6"><label class="form-label small">Source</label><input class="form-control" name="source" value="{{ lead.source }}"></div></div>
+        <div class="mb-2"><label class="form-label small">Assigned to</label>
           <div class="sl-pick sl-single" data-pick="admins" data-url="{% url 'sales_lookup' 'admins' %}"><input class="form-control sl-pick-input" type="text" name="assigned_to" value="{{ lead.assigned_to }}" maxlength="200" autocomplete="off" placeholder="Search admins or type a name"><div class="sl-menu" hidden></div></div></div>
-        <div class="mb-3"><label class="form-label small fw-semibold">Notes</label><textarea class="form-control" name="notes" rows="3">{{ lead.notes }}</textarea></div>
+        <div class="mb-2"><label class="form-label small">Notes</label><textarea class="form-control" name="notes" rows="3">{{ lead.notes }}</textarea></div>
         <button class="btn btn-outline-primary btn-sm">Save details</button>
       </form>
     </div></div>
   </div>
 </div>
-</div>
-
-<div class="modal fade sl-modal" id="saleModal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><form class="modal-content" method="post">{% csrf_token %}<input type="hidden" name="action" value="sale">
-    <div class="modal-header"><h5 class="modal-title"><i class="fas fa-tag me-2 text-success"></i>Record sale for {{ lead.name }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-    <div class="modal-body row g-3">
-        {% include "includes/sales_sale_fields.html" with uid="l" %}
-    </div>
-    <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-success">Save order</button></div></form></div></div>
 {% endblock %}
 
 {% block extra_js %}
 {% include 'includes/sales_pickers.html' %}
 <script>
 (function () {
-    var radios = document.querySelectorAll('input[name=outcome]'), hint = document.getElementById('fuHint'), retry = document.getElementById('retryHint'),
-        next = document.getElementById('nextCall');
-    function chosen() { var r = document.querySelector('input[name=outcome]:checked'); return r ? r.value : ''; }
-    radios.forEach(function (r) { r.addEventListener('change', function () {
-        var v = chosen(), miss = ['not_picked', 'busy', 'switched_off'].indexOf(v) > -1;
-        hint.textContent = v === 'callback' ? '(required)' : '(optional)';
+    var sel = document.getElementById('outcome'), hint = document.getElementById('fuHint'), retry = document.getElementById('retryHint');
+    if (!sel) return;
+    sel.addEventListener('change', function () {
+        var miss = ['not_picked', 'busy', 'switched_off'].indexOf(sel.value) > -1;
+        hint.textContent = sel.value === 'callback' ? '(required)' : '(optional)';
         retry.textContent = miss ? 'Left blank, the next call is set automatically (2 hours, then 1 day, then 2 days).' : '';
-    }); });
-    function pad(n) { return (n < 10 ? '0' : '') + n; }
-    document.getElementById('quick').addEventListener('click', function (e) {
-        var b = e.target.closest('button'); if (!b) return;
-        var d = new Date();
-        if (b.dataset.h) { d.setHours(d.getHours() + (+b.dataset.h)); }
-        else { d.setDate(d.getDate() + (+b.dataset.d)); if (b.dataset.d === '1') d.setHours(10, 0, 0, 0); }
-        next.value = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
     });
 })();
 </script>
