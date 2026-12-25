@@ -3,7 +3,7 @@
 {% block page_title %}{{ lead.name }}{% endblock %}
 
 {% block content %}
-{% if layout_error %}<details class="alert alert-warning mb-3"><summary><strong>The new layout failed, so the classic layout is shown.</strong> Click to see the error (send this to the developer).</summary><pre style="white-space:pre-wrap;font-size:.75rem;max-height:320px;overflow:auto;margin:.75rem 0 0">{{ layout_error }}</pre></details>{% endif %}
+{% if layout_error %}<details class="alert alert-warning mb-3"><summary><strong>The new layout failed, so the classic layout is shown.</strong><br><code style="white-space:normal;color:#991b1b;font-size:.85rem">{{ layout_error_summary }}</code><br><small>Send this line to the developer. Click here for the full details.</small></summary><pre style="white-space:pre-wrap;font-size:.75rem;max-height:320px;overflow:auto;margin:.75rem 0 0">{{ layout_error }}</pre></details>{% endif %}
 <style>
     .sl-panel { background:#fff; border:1px solid #e5e7eb; border-radius:.75rem; margin-bottom:1.25rem; }
     .sl-panel h6 { margin:0; padding:.85rem 1.1rem; border-bottom:1px solid #e5e7eb; font-weight:600; background:#f8fafc; border-radius:.75rem .75rem 0 0; }

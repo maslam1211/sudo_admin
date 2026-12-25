@@ -145,6 +145,7 @@ class LayoutFallback(TestCase):
                 self.assertEqual(r.status_code, 200, url)
                 body = r.content.decode()
                 self.assertIn('boom-new-layout', body, url)
+                self.assertIn('ValueError: boom-new-layout', body, url)   # the one-line summary on the banner
                 self.assertIn('classic layout', body, url)
 
     def test_forms_still_work_in_the_classic_layout(self):

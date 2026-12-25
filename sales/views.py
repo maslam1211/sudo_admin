@@ -41,9 +41,15 @@ def _render_page(request, template, ctx):
         return render(request, template, ctx)
     except Exception:
         logger.exception('sales layout failed for %s; falling back to the classic layout', request.path)
+        exc = sys.exc_info()[1]
+        frames = traceback.extract_tb(exc.__traceback__)
+        last = frames[-1] if frames else None
+        summary = f'{type(exc).__name__}: {str(exc)[:300]}'
+        if last:
+            summary += f'  [{last.filename.rsplit("/", 2)[-2]}/{last.filename.rsplit("/", 1)[-1]}, line {last.lineno}]'
         detail = (f'path: {request.get_full_path()}\npython {sys.version.split()[0]}, django {django.get_version()}\n\n'
                   + traceback.format_exc())
-        return render(request, f'sales_legacy/{template}', {**ctx, 'layout_error': detail})
+        return render(request, f'sales_legacy/{template}', {**ctx, 'layout_error': detail, 'layout_error_summary': summary})
 
 
 def _actor(request):

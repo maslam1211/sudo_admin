@@ -3,7 +3,7 @@
 {% block page_title %}Sales &amp; Leads{% endblock %}
 
 {% block content %}
-{% if layout_error %}<details class="alert alert-warning mb-3"><summary><strong>The new layout failed, so the classic layout is shown.</strong> Click to see the error (send this to the developer).</summary><pre style="white-space:pre-wrap;font-size:.75rem;max-height:320px;overflow:auto;margin:.75rem 0 0">{{ layout_error }}</pre></details>{% endif %}
+{% if layout_error %}<details class="alert alert-warning mb-3"><summary><strong>The new layout failed, so the classic layout is shown.</strong><br><code style="white-space:normal;color:#991b1b;font-size:.85rem">{{ layout_error_summary }}</code><br><small>Send this line to the developer. Click here for the full details.</small></summary><pre style="white-space:pre-wrap;font-size:.75rem;max-height:320px;overflow:auto;margin:.75rem 0 0">{{ layout_error }}</pre></details>{% endif %}
 <style>
     .sl-stat { background:#fff; border:1px solid #e5e7eb; border-radius:.6rem; padding:.75rem 1rem; height:100%; }
     .sl-stat .label { font-size:.72rem; color:#64748b; text-transform:uppercase; letter-spacing:.03em; }
