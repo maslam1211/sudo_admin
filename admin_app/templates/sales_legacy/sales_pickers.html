@@ -1,0 +1,113 @@
+<style>
+    .sl-pick { position:relative; }
+    .sl-single > input { width:100%; }
+    .sl-multi .sl-chips { display:flex; flex-wrap:wrap; gap:.35rem; padding:.35rem .5rem; border:1px solid #ced4da; border-radius:.375rem; background:#fff; max-height:150px; overflow:auto; }
+    .sl-multi .sl-chips:focus-within { border-color:#f97316; box-shadow:0 0 0 .2rem rgba(249,115,22,.2); }
+    .sl-chip { display:inline-flex; align-items:center; gap:.3rem; background:#fff7ed; color:#9a3412; border:1px solid #fed7aa; border-radius:999px; padding:.1rem .2rem .1rem .6rem; font-size:.78rem; font-family:monospace; }
+    .sl-chip button { border:0; background:none; color:inherit; line-height:1; padding:0 .3rem; font-size:1rem; cursor:pointer; }
+    .sl-multi .sl-pick-input { border:0; outline:0; flex:1; min-width:140px; font-size:.9rem; padding:.15rem; background:transparent; }
+    .sl-menu { position:absolute; z-index:2000; left:0; right:0; top:100%; margin-top:2px; background:#fff; border:1px solid #e5e7eb; border-radius:.5rem; box-shadow:0 12px 30px rgba(0,0,0,.15); max-height:240px; overflow:auto; }
+    .sl-opt { padding:.45rem .75rem; font-size:.85rem; cursor:pointer; display:flex; justify-content:space-between; gap:.5rem; align-items:center; }
+    .sl-opt:hover, .sl-opt.on { background:#fff7ed; }
+    .sl-opt small { color:#64748b; } .sl-opt .tg { font-size:.68rem; padding:.05rem .4rem; border-radius:999px; background:#f1f5f9; }
+    .sl-opt .tg.dark { background:#1e293b; color:#fff; } .sl-note { padding:.5rem .75rem; font-size:.8rem; color:#64748b; }
+</style>
+<script>
+(function () {
+    function debounce(fn, ms) { var t; return function () { var a = arguments, c = this; clearTimeout(t); t = setTimeout(function () { fn.apply(c, a); }, ms); }; }
+    function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+    function setup(root) {
+        var multi = root.classList.contains('sl-multi'), url = root.dataset.url, kind = root.dataset.pick;
+        var input = root.querySelector('.sl-pick-input') || root.querySelector('input[type=text]');
+        var menu = root.querySelector('.sl-menu'), form = root.closest('form'), hidden = root.querySelector('textarea');
+        var chips = root.querySelector('.sl-chips'), ids = [], items = [], cur = -1, seq = 0;
+
+        function style() { var s = form && form.querySelector('[data-style]'); var bulk = form && form.querySelector('[data-order-type][value=bulk]'); return (s && !(bulk && bulk.checked)) ? s.value : ''; }
+        function sync() {
+            if (!multi) return;
+            hidden.value = ids.join('\n');
+            var note = form.querySelector('[data-id-count]'); if (note) note.textContent = ids.length ? ids.length + ' tag ID' + (ids.length === 1 ? '' : 's') + ' added' : '';
+            form.dispatchEvent(new Event('sl-ids'));
+        }
+        function addId(v) {
+            v = (v || '').trim(); if (!v || ids.indexOf(v) > -1) return;
+            ids.push(v);
+            var c = document.createElement('span'); c.className = 'sl-chip'; c.innerHTML = esc(v) + '<button type="button" aria-label="Remove">&times;</button>';
+            c.querySelector('button').onclick = function () { ids.splice(ids.indexOf(v), 1); c.remove(); sync(); };
+            chips.insertBefore(c, input); sync();
+        }
+        function close() { menu.hidden = true; cur = -1; }
+        function pick(i) {
+            var it = items[i]; if (!it) return;
+            if (multi) { addId(it.value); input.value = ''; input.focus(); load(); } else { input.value = it.value; close(); }
+        }
+        function render(rows, error) {
+            items = rows; var h = '';
+            if (error) h += '<div class="sl-note">' + esc(error) + '</div>';
+            rows.forEach(function (r, i) {
+                h += '<div class="sl-opt" data-i="' + i + '"><span>' + (kind === 'qr'
+                    ? '<code>' + esc(r.id) + '</code>' : esc(r.name || r.email) + (r.name ? ' <small>' + esc(r.email) + '</small>' : ''))
+                    + '</span>' + (kind === 'qr' ? '<span><span class="tg ' + r.style + '">' + r.style + '</span> <small>' + (r.assigned ? 'assigned' : 'free') + '</small></span>' : '') + '</div>';
+            });
+            if (!rows.length && !error) h += '<div class="sl-note">No matches. ' + (multi ? 'Press Enter to add what you typed.' : 'What you type is used as is.') + '</div>';
+            menu.innerHTML = h; menu.hidden = false; cur = -1;
+        }
+        var load = debounce(function () {
+            var n = ++seq, q = encodeURIComponent(input.value.trim()), s = kind === 'qr' ? '&style=' + style() : '';
+            fetch(url + '?q=' + q + s, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : { results: [], error: 'Could not load suggestions. Type it instead.' }; })
+                .catch(function () { return { results: [], error: 'Could not load suggestions. Type it instead.' }; })
+                .then(function (d) {
+                    if (n !== seq) return;
+                    render((d.results || []).map(function (r) { r.value = kind === 'qr' ? r.id : r.email; return r; }), d.error);
+                });
+        }, 250);
+
+        input.addEventListener('focus', load);
+        input.addEventListener('input', load);
+        input.addEventListener('keydown', function (e) {
+            var opts = menu.querySelectorAll('.sl-opt');
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault(); if (!opts.length) return;
+                cur = (cur + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length;
+                opts.forEach(function (o, i) { o.classList.toggle('on', i === cur); }); opts[cur].scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'Enter' || (multi && (e.key === ',' || e.key === ' '))) {
+                if (e.key === 'Enter') e.preventDefault();
+                if (multi) { if (e.key !== 'Enter') e.preventDefault(); if (cur > -1) pick(cur); else { addId(input.value); input.value = ''; } }
+                else if (cur > -1) pick(cur);
+            } else if (e.key === 'Backspace' && multi && !input.value && ids.length) {
+                var last = chips.querySelectorAll('.sl-chip'); last[last.length - 1].querySelector('button').click();
+            } else if (e.key === 'Escape') close();
+        });
+        if (multi) input.addEventListener('paste', function (e) {
+            var t = (e.clipboardData || window.clipboardData).getData('text');
+            if (/[\s,;]/.test(t.trim())) { e.preventDefault(); t.split(/[\s,;]+/).forEach(addId); }
+        });
+        menu.addEventListener('mousedown', function (e) { var o = e.target.closest('.sl-opt'); if (o) { e.preventDefault(); pick(+o.dataset.i); } });
+        input.addEventListener('blur', function () { setTimeout(close, 150); if (multi && input.value.trim()) { addId(input.value); input.value = ''; } });
+        if (form) { form.addEventListener('submit', function () { if (multi && input.value.trim()) { addId(input.value); input.value = ''; } }); }
+        // The style or order type decides which QRs are offered.
+        if (multi && form) form.addEventListener('change', function (e) { if (e.target.matches('[data-style],[data-order-type]')) { load(); } });
+    }
+
+    function setupSaleForm(form) {
+        var q = function (s) { return form.querySelector(s); };
+        function num(el) { return Math.max(0, parseInt(el && el.value, 10) || 0); }
+        function bulk() { var b = q('[data-order-type][value=bulk]'); return !!(b && b.checked); }
+        function update() {
+            var b = bulk();
+            form.querySelectorAll('[data-show]').forEach(function (el) { el.hidden = (el.dataset.show === 'bulk') !== b; });
+            var qty = b ? num(q('[data-qty-dark]')) + num(q('[data-qty-light]')) : num(q('[data-qty]'));
+            var price = q('[data-price]').value === '' ? 349 : num(q('[data-price]')), ship = num(q('[data-ship]'));
+            q('[data-total]').textContent = '₹' + (qty * price + ship).toLocaleString('en-IN');
+            q('[data-total-note]').textContent = qty + ' × ₹' + price + (ship ? ' + ₹' + ship + ' shipping' : '');
+            var ids = q('textarea[name=tag_ids]').value.split('\n').filter(Boolean).length, c = q('[data-id-count]');
+            if (ids && ids > qty) { c.textContent = ids + ' tag IDs added but only ' + qty + ' tag(s) sold.'; c.style.color = '#b91c1c'; } else { c.style.color = ''; }
+        }
+        form.addEventListener('input', update); form.addEventListener('change', update); form.addEventListener('sl-ids', update); update();
+    }
+
+    document.querySelectorAll('.sl-pick').forEach(setup);
+    document.querySelectorAll('form').forEach(function (f) { if (f.querySelector('[data-total]')) setupSaleForm(f); });
+})();
+</script>
