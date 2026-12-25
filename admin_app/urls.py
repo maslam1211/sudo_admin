@@ -3,6 +3,7 @@ from django.views.generic import RedirectView
 
 from . import views
 from scan_security import views as scan_security_views
+from sales import views as sales_views
 from . import analytics_views
 from . import asset_views
 from . import admin_auth_views
@@ -72,6 +73,14 @@ urlpatterns = [
     # Referral management (read / analytics / export — writes via Cloud Functions)
     path('rewards/', wallet_views.manage_rewards, name='manage_rewards'),
     path('partners/', partner_views.manage_partners, name='manage_partners'),
+    path('sales/', sales_views.sales_home, name='sales_home'),
+    path('sales/lookup/<str:kind>/', sales_views.lookup, name='sales_lookup'),
+    path('sales/alerts/', sales_views.alerts, name='sales_alerts'),
+    path('sales/leads/add/', sales_views.lead_add, name='sales_lead_add'),
+    path('sales/leads/<int:lead_id>/', sales_views.lead_detail, name='sales_lead'),
+    path('sales/sales/add/', sales_views.sale_add, name='sales_sale_add'),
+    path('sales/sales/<int:sale_id>/delete/', sales_views.sale_delete, name='sales_sale_delete'),
+    path('sales/export/<str:kind>/', sales_views.export_csv, name='sales_export'),
     path('app-versions/', app_version_views.manage_app_versions, name='manage_app_versions'),
     path('firebase-usage/', firebase_usage_views.firebase_usage, name='firebase_usage'),
     path('app-versions/<str:platform>/publish/', app_version_views.publish_app_version, name='publish_app_version'),

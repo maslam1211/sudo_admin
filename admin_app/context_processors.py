@@ -36,3 +36,14 @@ def civic_sense_badge(request):
         return {'civic_open_reports': open_report_count(db), 'civic_reports_open': civic_reports_open(db)}
     except Exception:
         return {}
+
+
+def sales_badge(request):
+    """Leads whose follow-up or not-picked retry is due, for the admin sidebar."""
+    if not request or not request.session.get('admin'):
+        return {}
+    try:
+        from sales.service import due_count
+        return {'sales_due': due_count()}
+    except Exception:
+        return {}

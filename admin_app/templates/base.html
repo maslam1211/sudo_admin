@@ -50,6 +50,14 @@
                 </a>
             </div>
 
+            <div class="sidebar-menu-item">
+                <a href="{% url 'sales_home' %}" class="sidebar-menu-link {% if '/sales/' in request.path %}active{% endif %}">
+                    <i class="fas fa-phone-volume"></i>
+                    <span>Sales &amp; Leads</span>
+                    <span class="st-new" id="salesDueBadge"{% if not sales_due %} style="display:none"{% endif %}>{{ sales_due|default:"" }}</span>
+                </a>
+            </div>
+
             <div class="sidebar-section">QR Codes</div>
 
             <!-- QR Code Management (Prioritized) -->
@@ -335,6 +343,30 @@
                 dateElement.textContent = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
             }
         })();
+    </script>
+    <script>
+    // Sales & Leads: keep the sidebar badge fresh and nudge when a call becomes due.
+    (function () {
+        var badge = document.getElementById('salesDueBadge');
+        if (!badge) return;
+        var last = parseInt(badge.textContent, 10) || 0;
+        function tick() {
+            if (document.hidden) return;
+            fetch("{% url 'sales_alerts' %}", { credentials: 'same-origin' })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (d) {
+                    if (!d || typeof d.due !== 'number') return;
+                    badge.textContent = d.due || '';
+                    badge.style.display = d.due ? '' : 'none';
+                    if (d.due > last && window.Notification && Notification.permission === 'granted') {
+                        new Notification('SudoTag Sales', { body: d.due + ' lead call(s) due now' });
+                    }
+                    last = d.due;
+                }).catch(function () {});
+        }
+        if (window.Notification && Notification.permission === 'default') { Notification.requestPermission(); }
+        setInterval(tick, 60000);
+    })();
     </script>
     <script src="{% admin_asset 'assets/js/sudotag-ui.js' %}" defer></script>
     {% block extra_js %}{% endblock %}

@@ -192,6 +192,7 @@ INSTALLED_APPS = [
     'files',
     'usage',
     'scan_security',
+    'sales',
 ]
 
 MIDDLEWARE = [
@@ -229,6 +230,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'admin_app.context_processors.favicon_urls',
                 'admin_app.context_processors.civic_sense_badge',
+    'admin_app.context_processors.sales_badge',
             ],
         },
     },
