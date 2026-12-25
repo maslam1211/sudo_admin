@@ -200,6 +200,13 @@ def register_call_destination(request):
             return JsonResponse({'error': CALL_ROUTE_INVALID_FROM}, status=400)
         return JsonResponse({'error': CALL_ROUTE_COMPANY_NUMBER_MISSING}, status=500)
 
+    if qr_id:
+        from scan_security.service import observe_contact, phone_gate  # logging never raises
+        observe_contact(request, qr_id, 'call')
+        _pv = phone_gate(request, qr_id, 'call', caller_phone=key if explicit_from else None)
+        if _pv is not None:
+            return _pv
+
     try:
         # Lazy import: Firebase Admin is initialized in admin_app.views
         from admin_app.views import db

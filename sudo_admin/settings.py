@@ -191,6 +191,7 @@ INSTALLED_APPS = [
     'social',
     'files',
     'usage',
+    'scan_security',
 ]
 
 MIDDLEWARE = [

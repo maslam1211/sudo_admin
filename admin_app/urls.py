@@ -2,6 +2,7 @@ from django.urls import path, include
 from django.views.generic import RedirectView
 
 from . import views
+from scan_security import views as scan_security_views
 from . import analytics_views
 from . import asset_views
 from . import admin_auth_views
@@ -89,6 +90,9 @@ urlpatterns = [
     path('export_orders_with_qr/', views.export_orders_with_qr, name='export_orders_with_qr'),
     path('logout/', views.admin_logout, name='admin_logout'),
     path('register-external-user/', views.external_user_registration, name='external_register'),
+    path('scan/session/', scan_security_views.scan_session, name='scan_security_session'),
+    path('scan/phone/send/', scan_security_views.phone_send, name='scan_security_phone_send'),
+    path('scan/phone/verify/', scan_security_views.phone_verify, name='scan_security_phone_verify'),
     path('send-notification/<str:qr_id>/', views.check_id_enabled, name='check_id_enabled'),
     path('mp/<str:qr_id>/', views.multipurpose_qr_scan, name='multipurpose_qr_scan'),
     path('mp/<str:qr_id>/contact/', views.multipurpose_qr_contact, name='multipurpose_qr_contact'),

@@ -115,11 +115,21 @@ def send_owner_sms(request, vehicle_id: str, body: SmsIn):
     ratelimit.hit(f'sms:vehicle:{vehicle_id}', limit=SMS_PER_VEHICLE_HOUR, window_seconds=3600,
                   message='This owner has received several SMS already. Please try again later.')
 
+    from scan_security import service as scan_security
+    qr_id = scan_security.qr_for_vehicle(vehicle_id)
+    scan_security.gate_signed_in(request, qr_id, 'sms', request.auth)   # reported scanners need a verified phone
+
     result = send_vehicle_issue_sms(digits_10=digits, message=message)
     if not result.get('ok'):
         logger.warning('Scanner SMS failed vehicle=%s err=%s', vehicle_id, result.get('error'))
         raise ApiError('unavailable', 'Failed to send SMS. Please try again later.')
     logger.info('Scanner SMS sent vehicle=%s scanner=%s owner=%s', vehicle_id, uid, owner_id)
+    if qr_id:
+        try:
+            scan_security.record_contact(request, qr_id, 'sms',
+                                         verified_phone=scan_security.digits10(request.auth.phone_number))
+        except Exception:
+            logger.exception('scan activity log failed')
     return {'sent': True}
 
 
@@ -164,5 +174,9 @@ def register_call(request):
                   message='Too many call attempts. Please wait a few minutes.')
 
     from call_routing.views import register_call_destination
+    from scan_security.service import digits10
 
+    # Tells the scan-security gate this is a signed-in caller; Firebase phone sign-in is their verification.
+    request.sdt_signed_in = True
+    request.sdt_signed_in_phone = digits10(request.auth.phone_number)
     return register_call_destination(request)

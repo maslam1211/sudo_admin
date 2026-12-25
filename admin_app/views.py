@@ -2852,6 +2852,12 @@ def multipurpose_qr_contact(request, qr_id):
     if not isinstance(body, dict):
         body = {}
     method = str(body.get('method') or '').strip().lower()
+    from scan_security.service import observe_contact, phone_gate  # logging never raises
+    observe_contact(request, qr_id, 'mp_' + (method or 'unknown'))
+    if method == 'sms':
+        _pv = phone_gate(request, qr_id, 'mp_sms')
+        if _pv is not None:
+            return _pv
     message = str(body.get('message') or data.get('note') or '').strip()
     if not message:
         message = f"Someone scanned your SudoTag: {data.get('title') or 'Smart Tag'}"
@@ -4390,6 +4396,12 @@ def send_notification(request, qr_id):
                     if _raw_method not in (None, '')
                     else ''
                 )
+                from scan_security.service import observe_contact, phone_gate  # logging never raises
+                observe_contact(request, qr_id, _method_s or 'push')
+                if _method_s == 'sms':
+                    _pv = phone_gate(request, qr_id, 'sms')
+                    if _pv is not None:
+                        return _pv
                 if _method_s in ('push', 'sms', 'lost_mode_sighting', 'lost_mode_sms'):
                     notification_method = _method_s
                 elif _method_s == '':
