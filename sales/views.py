@@ -2,6 +2,11 @@
 from __future__ import annotations
 
 import csv
+import logging
+import sys
+import traceback
+
+import django
 
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -15,6 +20,7 @@ from django.views.decorators.http import require_GET, require_POST
 from . import lookups, service
 from .models import CallLog, Lead, TagSale
 
+logger = logging.getLogger(__name__)
 TABS = ('queue', 'leads', 'sales', 'pipeline')
 
 
@@ -23,6 +29,21 @@ def _guard(request):
         messages.error(request, 'Admin access required')
         return redirect('admin_login')
     return None
+
+
+def _render_page(request, template, ctx):
+    """Render the page; if the layout fails, log why and show the classic layout instead.
+
+    The error text is shown (collapsed) to the signed-in admin so a failure that only
+    happens on the server can be reported without reading server logs.
+    """
+    try:
+        return render(request, template, ctx)
+    except Exception:
+        logger.exception('sales layout failed for %s; falling back to the classic layout', request.path)
+        detail = (f'path: {request.get_full_path()}\npython {sys.version.split()[0]}, django {django.get_version()}\n\n'
+                  + traceback.format_exc())
+        return render(request, f'sales_legacy/{template}', {**ctx, 'layout_error': detail})
 
 
 def _actor(request):
@@ -66,7 +87,7 @@ def sales_home(request):
         ctx['page'] = Paginator(qs.distinct(), 50).get_page(request.GET.get('page'))
         ctx['open_leads'] = Lead.objects.exclude(status=Lead.INVALID).order_by('name')[:500]
     ctx['now'] = now
-    return render(request, 'sales.html', ctx)
+    return _render_page(request, 'sales.html', ctx)
 
 
 @require_POST
@@ -108,7 +129,7 @@ def lead_detail(request, lead_id):
         except service.SalesError as e:
             messages.error(request, str(e))
         return redirect('sales_lead', lead_id=lead.pk)
-    return render(request, 'sales_lead.html', {
+    return _render_page(request, 'sales_lead.html', {
         'lead': lead, 'calls': lead.calls.all()[:100], 'sales': lead.sales.prefetch_related('tags'),
         'outcomes': CallLog.OUTCOMES, 'payments': TagSale.PAYMENTS, 'default_price': TagSale.DEFAULT_PRICE, 'today': timezone.localdate().isoformat(),
         'now': timezone.now(),

@@ -114,3 +114,51 @@ class Pages(TestCase):
         self.assertEqual(self.client.get('/admin/sales/export/sales/').status_code, 200)
         self.assertEqual(self.client.get('/admin/sales/export/leads/').status_code, 200)
         self.assertEqual(self.client.get('/admin/sales/?tab=sales').status_code, 200)
+
+
+class LayoutFallback(TestCase):
+    """If the new layout fails (it once did, only on the server), the classic layout is shown with the error."""
+
+    def login(self):
+        s = self.client.session
+        s['admin'], s['email'] = True, 'me@x.com'
+        s.save()
+
+    def broken_new_layout(self):
+        from unittest.mock import patch
+        from django.shortcuts import render as real_render
+
+        def render(request, template, *a, **kw):
+            if not template.startswith('sales_legacy/'):
+                raise ValueError('boom-new-layout')
+            return real_render(request, template, *a, **kw)
+        return patch('sales.views.render', side_effect=render)
+
+    def test_every_page_falls_back_and_shows_the_error_to_the_admin(self):
+        self.login()
+        l = Lead.objects.create(name='Anu', phone='9847012345')
+        service.record_sale({'quantity': '1', 'tag_ids': 'QR0001'}, 'me', lead=l)
+        with self.broken_new_layout():
+            for url in ('/admin/sales/', '/admin/sales/?tab=leads', '/admin/sales/?tab=sales',
+                        '/admin/sales/?tab=pipeline', f'/admin/sales/leads/{l.pk}/'):
+                r = self.client.get(url)
+                self.assertEqual(r.status_code, 200, url)
+                body = r.content.decode()
+                self.assertIn('boom-new-layout', body, url)
+                self.assertIn('classic layout', body, url)
+
+    def test_forms_still_work_in_the_classic_layout(self):
+        self.login()
+        with self.broken_new_layout():
+            r = self.client.post('/admin/sales/leads/add/', {'name': 'Anu', 'phone': '9847012345'})
+            l = Lead.objects.get()
+            self.assertRedirects(r, f'/admin/sales/leads/{l.pk}/', fetch_redirect_response=False)
+            self.client.post(f'/admin/sales/leads/{l.pk}/', {'action': 'call', 'outcome': 'quoted'})
+            self.assertEqual(Lead.objects.get().status, Lead.QUOTED)
+            self.assertEqual(self.client.get(f'/admin/sales/leads/{l.pk}/').status_code, 200)
+
+    def test_new_layout_is_used_when_it_works(self):
+        self.login()
+        body = self.client.get('/admin/sales/').content.decode()
+        self.assertIn('sl-stats', body)
+        self.assertNotIn('classic layout', body)
